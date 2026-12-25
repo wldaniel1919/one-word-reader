@@ -16,6 +16,7 @@ Speed-read your PDFs and EPUBs one word at a time. Nothing to install, no accoun
 
 - Shows one to three words at a time, from 100 to 1,500 words a minute
 - Lines every word up on a focus letter just left of its center, in blue, red or no color
+- Opens the whole paragraph in a small window, so you can reread it and tap any word to carry on from there
 - Goes full screen, on a phone or a computer
 - Starts large PDFs after the first pages, while the rest loads
 - Removes repeated headers and page numbers, and can skip citations such as (Smith, 2018) or [12]
@@ -36,6 +37,7 @@ Books are opened and stored in your own browser. They are never uploaded.
 | Space | Play or pause |
 | Left, Right | Back or forward a sentence |
 | Up, Down | Change speed by 25 words a minute |
+| P | Reread the paragraph |
 | F | Full screen |
 | Escape | Leave full screen |
 

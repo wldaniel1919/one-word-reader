@@ -34,8 +34,22 @@ h1{font-size:22px}
 #msg{padding:10px 16px;color:var(--red);font-weight:700;margin:0 auto;max-width:1000px}
 #reader{position:relative;background:var(--bg)}
 #reader[data-f=red]{--focus:var(--red)}#reader[data-f=none] #mid{color:inherit;font-weight:400}
-#full{position:absolute;right:16px;bottom:26px;z-index:1;background:var(--bg);font-size:14px;padding:6px 12px}
+#full{position:absolute;right:16px;top:calc(clamp(190px,34vh,340px) - 70px);z-index:1;background:var(--bg);font-size:14px;padding:6px 12px}
 #fbar{display:none}
+#peek{display:grid;grid-template-columns:1fr auto;gap:4px 14px;align-items:center;width:calc(100% - 32px);max-width:968px;margin:0 auto 16px;padding:8px 14px;text-align:start;border-color:var(--line);transition:opacity .25s}
+#peek span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:14px;line-height:1.4;color:var(--soft)}
+#peek b{color:var(--focus)}#reader.go #peek{opacity:.55}#reader.go #peek:focus-visible{opacity:1}
+#reader[data-f=none]{--focus:var(--ink)}
+#para{width:min(720px,100%);max-width:100%;max-height:86dvh;margin:auto auto 0;padding:0;border:0;border-top:4px solid var(--focus);border-radius:14px 14px 0 0;background:var(--bg);color:var(--ink)}
+#para[open]{display:flex;flex-direction:column}#para::backdrop{background:#0009}
+#para h2{font-size:18px;padding:16px 18px 0}#para .quiet{padding:0 18px}
+#ptext{overflow-y:auto;overscroll-behavior:contain;padding:12px 18px;margin:0;font-size:20px;line-height:1.75;flex:1 1 auto}
+#ptext span,#ptext mark{cursor:pointer;padding:3px 1px;border-radius:4px}#ptext mark{background:var(--focus);color:var(--bg)}
+@media(hover:hover){#ptext span:hover{background:var(--line)}}
+#ptext:focus-visible{outline-offset:-3px;outline-color:var(--line)}
+#pbar{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 18px 18px;border-top:1.5px solid var(--line)}
+#pgo{background:var(--focus);color:var(--bg);border-color:var(--focus);font-weight:700}#pbar button:disabled{opacity:.4;cursor:default}
+@media(max-height:480px){#pbar{grid-template-columns:repeat(4,auto);padding-block:8px}.full #peek{margin-bottom:8px}#peek span{-webkit-line-clamp:1}#ptext{font-size:18px;line-height:1.6}#para h2{padding-top:8px}}
 html.full{overflow:hidden}
 .full #reader{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;height:100dvh}
 .full #stage{flex:1;height:auto}.full #full{display:none}
@@ -51,8 +65,12 @@ html.full{overflow:hidden}
 <main>
 <div class="in"><div id="info"><span id="name"></span><span id="left"></span></div>
 </div>
-<div id="reader" data-f="blue"><p id="msg" role="status" hidden></p>
+<p id="msg" role="status" hidden></p>
+<div id="reader" data-f="blue">
 <div id="stage" title="Tap to play or pause"><i></i><div id="word" aria-hidden="true"><span id="pre"></span><span id="mid"></span><span id="post"></span></div><i></i></div><button id="full">Full screen</button>
+<button id="peek"><span></span><b>Reread</b></button>
+<dialog id="para" aria-labelledby="ph"><h2 id="ph">Reread the paragraph</h2><p class="quiet">Tap any word to go back to word by word from there.</p><p id="ptext" tabindex="0"></p>
+<div id="pbar"><button id="pprev">Previous paragraph</button><button id="pnext">Next paragraph</button><button id="pclose">Close</button><button id="pgo">Keep reading</button></div></dialog>
 <div id="fbar" role="group" aria-label="Reading controls"><div id="fprog" aria-hidden="true"><b></b></div>
 <div class="row"><button id="fback" aria-label="Back a sentence">Back</button><button id="fplay">Play</button><button id="ffwd" aria-label="Skip a sentence">Skip</button><button id="slow" aria-label="Slower by 25 words a minute">Slower</button><output id="fw"></output><button id="fast" aria-label="Faster by 25 words a minute">Faster</button><button id="fexit">Exit full screen</button></div></div></div>
 <style>
@@ -104,7 +122,7 @@ footer{padding-block:28px 48px}
 </style>
 <section class="in sec"><h2>Your books</h2><p class="quiet">Kept in this browser only, with your place. Files are never uploaded.<span id="ttsnote"> Read aloud sends the passage being spoken to Claude’s speech service.</span></p><ul id="lib"></ul></section>
 <section class="in sec"><h2><label for="paste">Paste text instead</label></h2><textarea id="paste" placeholder="Paste an article or chapter"></textarea><button id="usepaste">Read this</button></section>
-<footer class="in quiet">Opens PDF, EPUB, TXT, Markdown and HTML. Copy-protected books, Kindle files and scanned pages without a text layer can't be read. Keys: space plays, left and right move by sentence, up and down change speed, F opens full screen, Escape closes it.</footer>
+<footer class="in quiet">Opens PDF, EPUB, TXT, Markdown and HTML. Copy-protected books, Kindle files and scanned pages without a text layer can't be read. Keys: space plays, left and right move by sentence, up and down change speed, P opens the paragraph, F opens full screen, Escape closes it.</footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -302,7 +320,7 @@ function paint(i){
   $('word').style.fontSize=f+'px';const h=$('mid').offsetWidth/2;
   $('pre').style.right=`calc(60% + ${h}px)`;$('post').style.left=`calc(40% + ${h}px)`}
 function status(){
-  const b=cur,n=b.W.length;$('name').textContent=b.name;
+  const b=cur,n=b.W.length;peek();$('name').textContent=b.name;
   const min=lis?(n-b.pos)*6.8*mspc/pace()/60000:(n-b.pos)/wpm(),h=min/60|0;
   $('left').textContent=b.prog||(min<1?'Under a minute left':h?`${h} h ${Math.round(min%60)} min left`:`${Math.round(min)} min left`);
   $('pos').value=b.pos;$('fprog').firstChild.style.width=100*b.pos/Math.max(1,n-1)+'%';$('pct').textContent=Math.round(100*b.pos/Math.max(1,n-1))+'%';
@@ -374,8 +392,26 @@ function wireVoice(t){
     const s=lis,l=s?.line;if(!l||s.hold||l.id!==id)return;s.ms=ms;const x=ms*pace()/mspc;let j=s.at;while(j+1<l.idx.length&&l.cum[j+1]<=x)j++;
     if(j!==s.at){s.at=j;s.b.pos=l.idx[j];paint(l.idx[j]);status()}});
   t.onState(({state,reason})=>{if(state==='idle'&&lis&&!lis.hold&&reason!=='replaced'&&!/^(rate_limited|not_granted|upstream_error|unavailable)$/.test(reason)){if(reason==='completed'&&lis.b.done&&lis.next>=lis.b.W.length)lis.b.pos=lastI();unlisten(true)}})}
-function start(){if(playing||!cur?.W.length)return;if(cur.done&&cur.pos>=lastI())cur.pos=0;playing='first';due=climb=performance.now();$('play').textContent='Pause';ui();$('ctx').style.visibility='hidden';$('hint').textContent='Pause to see where you are.';requestAnimationFrame(frame)}
+function start(lead=0){if(playing||!cur?.W.length)return;if(cur.done&&cur.pos>=lastI())cur.pos=0;playing='first';climb=performance.now();due=climb+lead;$('play').textContent='Pause';ui();$('ctx').style.visibility='hidden';$('hint').textContent='Pause to see where you are.';requestAnimationFrame(frame)}
 function stop(){unlisten();if(!playing)return;playing=false;$('play').textContent='Play';ui();$('ctx').style.visibility='';$('hint').textContent='Tap any word to start from there.';draw();save().then(lib)}
+/* the paragraph window */
+let near=null,view=null,was='';
+function paraAt(i){
+  const b=cur,n=b.W.length;let s=i,e=i+1;
+  while(s>0&&!b.P.has(s)&&i-s<400)s--;if(s>0&&!b.P.has(s))while(s<i&&!ends(s-1))s++;
+  while(e<n&&!b.P.has(e)&&e-i<400)e++;if(e<n&&!b.P.has(e))while(e>i+1&&!ends(e-1))e--;
+  return{b,s,e,n}}
+function peek(){
+  const b=cur,i=b.pos;if(near&&near.b===b&&i>=near.s&&i<near.e&&(b.done&&near.n===b.W.length||near.e<near.n))return;
+  $('peek').hidden=!b.W.length;if(!b.W.length)return;
+  near=paraAt(i);$('peek').firstChild.textContent=b.W.slice(near.s,Math.min(near.e,near.s+60)).join(' ')}
+function drawPara(v){
+  view=v;const b=cur,k=chunkAt(b.pos),out=[];
+  for(let i=v.s;i<v.e;i++){const w=document.createElement(i>=b.pos&&i<b.pos+k?'mark':'span');w.textContent=b.W[i];w.dataset.i=i;out.push(w,' ')}
+  $('ptext').replaceChildren(...out);$('ptext').scrollTop=0;$('ptext').querySelector('mark')?.scrollIntoView({block:'center'});
+  $('pprev').disabled=v.s<=0;$('pnext').disabled=v.e>=b.W.length}
+function openPara(){if(!cur?.W.length)return;was=lis?'voice':'';stop();$('para').showModal();drawPara(paraAt(cur.pos));$('ptext').focus({preventScroll:true})}
+function resume(i){$('para').close();if(i!=null)go(i);if(was==='voice')listen();else start(700)}
 function ui(){const on=!!(playing||lis);$('fplay').textContent=on?'Pause':'Play';$('reader').classList.toggle('go',on)}
 /* full screen: the reader covers the page; the browser's own full screen is added where it exists */
 function setFull(on){
@@ -384,7 +420,7 @@ function setFull(on){
   if(on){try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch{}$('fplay').focus({preventScroll:true})}
   else{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});$('full').focus({preventScroll:true})}
   if(cur)paint(cur.pos)}
-const toggle=()=>playing||lis?stop():start();
+const toggle=()=>{playing||lis?stop():start()};
 function go(i){if(!cur)return;cur.pos=Math.max(0,Math.min(i,lastI()));if(lis){paint(cur.pos);status();relisten();return}if(playing){playing='first';due=performance.now();paint(cur.pos);status();requestAnimationFrame(()=>{})}else{draw();save()}}
 function sent(d){let i=cur.pos;if(d>0){while(i<lastI()&&!ends(i))i++;go(i+1)}else{i-=3;while(i>0&&!ends(i-1))i--;go(i)}}
 function setW(v){$('wpm').value=v;const o=$('wpmo');o.textContent=wpm();const s=document.createElement('small');s.textContent='words a minute';o.append(s);$('fw').textContent=wpm()+' wpm';for(const b of $('presets').children)b.classList.toggle('on',+b.textContent===wpm());if(cur&&!playing)status();prefs()}
@@ -401,6 +437,10 @@ $('chap').onchange=e=>{go(+e.target.value);e.target.blur()};
 $('page').onchange=e=>{const n=Math.max(1,Math.min(+e.target.value||1,cur.pages.length));e.target.blur();go(cur.pages[n-1])};
 for(const i of['chunk','size','pause','ramp','cite'])$(i).oninput=()=>{prefs();climb=performance.now();if(!playing&&!lis)draw()};
 $('listen').onclick=listen;
+$('peek').onclick=openPara;$('pclose').onclick=()=>$('para').close();$('pgo').onclick=()=>resume();
+$('pprev').onclick=()=>drawPara(paraAt(view.s-1));$('pnext').onclick=()=>drawPara(paraAt(view.e));
+$('ptext').onclick=e=>{if(e.target.dataset.i)resume(+e.target.dataset.i)};
+$('para').onclick=e=>{if(e.target===$('para'))$('para').close()};
 const tint=()=>{$('reader').dataset.f=$('tint').value};$('tint').onchange=()=>{tint();prefs()};
 $('full').onclick=()=>setFull(true);$('fexit').onclick=()=>setFull(false);$('fplay').onclick=toggle;$('fback').onclick=()=>sent(-1);$('ffwd').onclick=()=>sent(1);
 $('slow').onclick=()=>setW(wpm()-25);$('fast').onclick=()=>setW(wpm()+25);
@@ -408,9 +448,10 @@ document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement
 $('voice').onchange=()=>{prefs();relisten()};$('pace').onchange=()=>{prefs();T?.setRate?.(pace())};
 $('ctx').onclick=e=>{if(e.target.dataset.i){go(+e.target.dataset.i);if(!lis)scrollTo({top:0})}};
 $('usepaste').onclick=async()=>{const t=$('paste').value.trim();if(!t)return;const b=make('paste|'+Date.now(),t.slice(0,50).replace(/\s+/g,' '));addText(b,t);show(b);$('paste').value='';scrollTo({top:0});await finish(b)};
-addEventListener('keydown',e=>{if(e.key==='Escape'&&isFull()){e.preventDefault();return setFull(false)}
+addEventListener('keydown',e=>{if($('para').open)return;
+  if(e.key==='Escape'&&isFull()){e.preventDefault();return setFull(false)}
   if(e.target.matches('textarea,select,input[type=number],input[type=range]')||e.key===' '&&e.target.matches('button')||e.ctrlKey||e.metaKey||!cur)return;
-  const k={' ':toggle,ArrowLeft:()=>sent(-1),ArrowRight:()=>sent(1),ArrowUp:()=>setW(wpm()+25),ArrowDown:()=>setW(wpm()-25),f:()=>setFull(!isFull())}[e.key];if(k&&!(e.target.type==='checkbox'&&e.key===' ')){e.preventDefault();k()}});
+  const k={' ':toggle,ArrowLeft:()=>sent(-1),ArrowRight:()=>sent(1),ArrowUp:()=>setW(wpm()+25),ArrowDown:()=>setW(wpm()-25),f:()=>setFull(!isFull()),p:openPara}[e.key];if(k&&!(e.target.type==='checkbox'&&e.key===' ')){e.preventDefault();k()}});
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();openMany([...e.dataTransfer.files])});
 addEventListener('visibilitychange',()=>{if(document.hidden){stop();save()}});
 try{JSON.parse(ls.get('ow-prefs'))?.forEach((v,i)=>{const e=$(PF[i]);e.type==='checkbox'?e.checked=v:e.value=v})}catch{}
