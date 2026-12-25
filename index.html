@@ -120,7 +120,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--fink);backg
 textarea{width:100%;min-height:120px;border:1.5px solid var(--line);border-radius:8px;background:none;padding:12px;margin:12px 0 10px;resize:vertical}
 footer{padding-block:28px 48px}
 </style>
-<section class="in sec"><h2>Your books</h2><p class="quiet">Kept in this browser only, with your place. Files are never uploaded.<span id="ttsnote"> Read aloud sends the passage being spoken to Claude’s speech service.</span></p><ul id="lib"></ul></section>
+<section class="in sec"><h2>Your books</h2><p class="quiet">Books stay in this browser. Files are never uploaded.<span id="cloudnote" hidden> Your place and book titles are saved privately to your Claude account, so you can pick up again on another device.</span><span id="ttsnote"> Read aloud sends the passage being spoken to Claude’s speech service.</span></p><ul id="lib"></ul></section>
 <section class="in sec"><h2><label for="paste">Paste text instead</label></h2><textarea id="paste" placeholder="Paste an article or chapter"></textarea><button id="usepaste">Read this</button></section>
 <footer class="in quiet">Opens PDF, EPUB, TXT, Markdown and HTML. Copy-protected books, Kindle files and scanned pages without a text layer can't be read. Keys: space plays, left and right move by sentence, up and down change speed, P opens the paragraph, F opens full screen, Escape closes it.</footer>
 </main>
@@ -163,7 +163,40 @@ function pack(b){let s=[],q=[];b.W.forEach((w,i)=>{if(i&&b.P.has(i)){s.push(q.jo
 function unpack(b,t){for(const p of t.split('\n')){b.P.add(b.W.length);for(const w of p.split(' '))if(w)b.W.push(w)}}
 const weight=(b,i)=>{const w=b.W[i];let k=1;if(w.length>8)k+=.3;if(/[.!?]["'”’)\]]*$/.test(w))k+=1.2;else if(/[,;:—–]["'”’)]*$/.test(w))k+=.5;if(b.P.has(i+1))k+=.6;return k};
 function average(b){const n=b.W.length,st=Math.max(1,n/8000|0);let s=0,c=0;for(let i=0;i<n;i+=st){s+=weight(b,i);c++}b.avg=c?s/c:1}
-const meta=b=>({id:b.id,name:b.name,n:b.W.length,pos:b.pos,pages:b.pages,chapters:b.chapters,at:Date.now()});
+const meta=b=>({id:b.id,name:b.name,n:b.W.length,pos:b.pos,pages:b.pages,chapters:b.chapters,at:Date.now(),pat:places.get(pkey(b.id))?.at||0});
+
+/* places: where you are in each book, kept apart from the book itself.
+   Saved at once in localStorage and, where the page can, privately in the reader's Claude account.
+   A file is known by its size, so a renamed copy still finds its place. */
+const places=new Map(Object.entries((()=>{try{return JSON.parse(ls.get('ow-places'))||{}}catch{return{}}})()));
+const pkey=id=>/^(sample$|paste\|)/.test(id)?id:'f'+id.slice(id.lastIndexOf('|')+1);
+const isFile=k=>/^f\d+$/.test(k);
+let C=null,pushed=0;const inflight=new Set,dirty=new Set;
+const keep=()=>ls.set('ow-places',JSON.stringify(Object.fromEntries(places)));
+function note(b,force){
+  if(!b||b.want!=null||!b.W.length||deleted.has(b.id)||(!force&&b.pos===b.saw))return;
+  const k=pkey(b.id),o=places.get(k),moved=b.pos!==b.saw;b.saw=b.pos;
+  places.set(k,{pos:b.pos,n:b.done?b.W.length:o?.n||0,name:b.name,at:moved||!o?Date.now():o.at});keep();dirty.add(k);flushPlaces()}
+function flushPlaces(){
+  if(!C||(playing||lis)&&performance.now()-pushed<15000)return;pushed=performance.now();
+  for(const k of[...dirty]){if(inflight.has(k))continue;dirty.delete(k);const v=places.get(k);if(!isFile(k)||!v)continue;
+    inflight.add(k);C.doc(k).set({...v}).catch(e=>{if(/invalid_argument|not_granted|revoked|capability/.test(e?.code)){C=null;$('cloudnote').hidden=true}else dirty.add(k)}).finally(()=>{inflight.delete(k);if(dirty.has(k)&&C)setTimeout(flushPlaces,5000)})}}
+function aim(b){const p=places.get(pkey(b.id));if(p?.pos>0){if(b.done)b.pos=Math.min(p.pos,b.W.length-1);else if(b.W.length>p.pos)b.pos=p.pos;else b.want=p.pos}else if(!p)b.blind=true;b.saw=b.pos}
+let cloudDone;const cloudReady=new Promise(r=>cloudDone=r);
+async function wireCloud(){
+  const[d,u]=await Promise.all([claude.use('db'),claude.use('user')]),id=await u?.id();if(!d||!id)return cloudDone();
+  const col=d.collection('data/users/'+id);
+  col.onSnapshot(s=>{
+    for(const x of s.docs){const v=x.data(),k=x.id,o=places.get(k);
+      if(!isFile(k)||!Number.isFinite(v?.pos)||!Number.isFinite(v.at))continue;
+      const mine=cur&&pkey(cur.id)===k,lost=mine&&cur.blind&&!C&&v.pos>cur.pos;
+      if(o&&o.at>=v.at&&!lost)continue;
+      if(mine&&!lost&&(playing||lis||$('para').open))continue;
+      places.set(k,{pos:v.pos,n:+v.n||0,name:String(v.name||'Untitled'),at:v.at});dirty.delete(k);
+      if(mine){stop();places.set(k,{...places.get(k),pos:v.pos,at:v.at});cur.blind=false;cur.want=null;aim(cur);near=null;draw();if(lost)say('Found your saved place and went back to it.')}}
+    keep();
+    if(!s.metadata.fromCache&&!C){C=col;$('cloudnote').hidden=false;const have=new Map(s.docs.map(x=>[x.id,x.data().at]));for(const[k,v]of places)if(isFile(k)&&!(have.get(k)>=v.at))dirty.add(k);flushPlaces();cloudDone()}
+    if(!playing&&!lis)lib()},()=>{C=null;$('cloudnote').hidden=true;cloudDone()})}
 
 /* PDF: read in slices, page by page */
 function pageLines(items){
@@ -263,8 +296,9 @@ async function openFile(f,quiet){
   if(!quiet)stop();const ext=f.name.split('.').pop().toLowerCase(),id=f.name+'|'+f.size;if(!quiet)say('');
   if(/^(mobi|azw\d?|kfx|prc)$/.test(ext))return say('Kindle files cannot be opened here. Convert a copy-protection-free book to EPUB first, for example with Calibre.');
   if(busy.has(id))return quiet||show(busy.get(id));
-  if(await get('meta',id)&&(quiet||await openSaved(id)))return;
-  const b=make(id,f.name.replace(/\.[^.]+$/,''));b.prog='Opening';busy.set(id,b);if(!quiet)show(b);
+  if(await get('text',id)&&(quiet||await openSaved(id)))return;
+  if(window.claude&&!places.has(pkey(id)))await Promise.race([cloudReady,new Promise(r=>setTimeout(r,4000))]);
+  const b=make(id,f.name.replace(/\.[^.]+$/,''));b.prog='Opening';busy.set(id,b);aim(b);if(!quiet)ls.set('ow-open',id);if(!quiet)show(b);
   try{
     const sig=new TextDecoder('latin1').decode(await f.slice(0,1024).arrayBuffer());
     if(sig.includes('%PDF-'))await readPdf(b,f);
@@ -277,26 +311,30 @@ async function openFile(f,quiet){
   busy.delete(id);
 }
 async function openMany(fs){for(const[i,f]of[...fs].entries())await openFile(f,i>0)}
-async function finish(b){b.done=true;b.prog='';average(b);await put('text',{id:b.id,t:pack(b)});await put('meta',meta(b));grew(b);if(cur===b){nav();if(b.warn)say(b.warn);ls.set('ow-open',b.id)}lib()}
+async function finish(b){b.done=true;b.prog='';average(b);if(b.want!=null){b.pos=Math.min(b.want,b.W.length-1);b.want=null;b.saw=b.pos}note(b,true);navigator.storage?.persist?.().catch(()=>{});await put('text',{id:b.id,t:pack(b)});await put('meta',meta(b));grew(b);if(cur===b){nav();if(b.warn)say(b.warn);else if(b.id!=='sample'&&!await db())say('This browser won’t keep books between visits. Your place is saved, so open the same file again to carry on.');opened(b.id)}lib()}
+const opened=id=>{if(id!=='sample')ls.set('ow-open',id)};
 async function openSaved(id){
   if(busy.has(id)){show(busy.get(id));return true}
   const m=await get('meta',id),t=await get('text',id);if(!m||!t)return false;
-  const b=Object.assign(make(id,m.name),{pages:m.pages,chapters:m.chapters,pos:m.pos,done:true});unpack(b,t.t);average(b);show(b);ls.set('ow-open',id);return true}
+  const b=Object.assign(make(id,m.name),{pages:m.pages,chapters:m.chapters,pos:m.pos,done:true});unpack(b,t.t);average(b);seed(m);aim(b);show(b);opened(id);return true}
+function seed(m){const k=pkey(m.id),p=places.get(k),at=m.pat??m.at;if(!p||p.at<at)places.set(k,{pos:m.pos,n:m.n,name:m.name,at})}
 async function sample(){const b=make('sample','Sample: how this works');addText(b,GUIDE);show(b);await finish(b)}
 function show(b){if(cur&&cur!==b){stop();save()}cur=b;say('');nav();grew(b);draw()}
-function grew(b){if(cur!==b)return;$('pos').max=Math.max(1,b.W.length-1);status();if(!playing&&!lis)draw()}
+function grew(b){if(b.want!=null&&b.W.length>b.want){b.pos=b.want;b.want=null;b.saw=b.pos;if(cur===b){near=null;say('')}}if(cur!==b)return;$('pos').max=Math.max(1,b.W.length-1);status();if(!playing&&!lis)draw()}
 function nav(){
   const b=cur,c=$('chap');c.replaceChildren(...b.chapters.map(x=>new Option(x.t,x.i)));c.hidden=b.chapters.length<2;
   $('pagel').hidden=b.pages.length<2;$('nav').hidden=c.hidden&&$('pagel').hidden}
-async function save(){const b=cur;savedAt=performance.now();if(!b?.done||!b.W.length||deleted.has(b.id))return;await put('meta',meta(b))}
+async function save(){const b=cur;savedAt=performance.now();note(b);if(!b?.done||!b.W.length||deleted.has(b.id))return;await put('meta',meta(b))}
 const deleted=new Set;
 async function lib(){
-  const L=await all();$('lib').replaceChildren(...L.map(m=>{
+  const L=await all(),got=new Set(L.map(m=>pkey(m.id)));
+  for(const[k,v]of places)if(isFile(k)&&!got.has(k))L.push({id:k,k,name:v.name,n:v.n,pos:v.pos,away:true});
+  $('lib').replaceChildren(...L.map(m=>{
     const li=document.createElement('li'),t=document.createElement('button'),x=document.createElement('button'),n=document.createElement('b'),s=document.createElement('small');
-    t.className='t';n.textContent=m.name;s.textContent=`${m.n.toLocaleString()} words, ${Math.round(100*m.pos/Math.max(1,m.n-1))}% read`;t.append(n,s);
-    t.onclick=async()=>{await openSaved(m.id);scrollTo({top:0})};
+    t.className='t';n.textContent=m.name;const at=places.get(m.k||pkey(m.id))?.pos??m.pos,pc=Math.round(100*at/Math.max(1,m.n-1))+'% read';s.textContent=m.away?`${m.n?pc:'Place saved'}. Tap to open the file again and carry on.`:`${m.n.toLocaleString()} words, ${pc}`;t.append(n,s);
+    t.onclick=async()=>{if(m.away&&!busy.size)return $('file').click();await openSaved(m.id);scrollTo({top:0})};
     x.textContent='Remove';x.setAttribute('aria-label','Remove '+m.name);
-    x.onclick=async()=>{if(x.textContent==='Remove'){x.textContent='Tap again';setTimeout(()=>x.textContent='Remove',3000);return}deleted.add(m.id);await del(m.id);if(cur?.id===m.id){stop();cur=null;deleted.delete(m.id);await sample()}else lib();deleted.delete(m.id)};
+    x.onclick=async()=>{if(x.textContent==='Remove'){x.textContent='Tap again';setTimeout(()=>x.textContent='Remove',3000);return}deleted.add(m.id);const k=m.k||pkey(m.id);places.delete(k);dirty.delete(k);keep();if(isFile(k))C?.doc(k).delete().catch(()=>{});await del(m.id);if(cur?.id===m.id){stop();cur=null;deleted.delete(m.id);await sample()}else lib();deleted.delete(m.id)};
     li.append(t,x);return li}))}
 
 /* playback */
@@ -322,7 +360,7 @@ function paint(i){
 function status(){
   const b=cur,n=b.W.length;peek();$('name').textContent=b.name;
   const min=lis?(n-b.pos)*6.8*mspc/pace()/60000:(n-b.pos)/wpm(),h=min/60|0;
-  $('left').textContent=b.prog||(min<1?'Under a minute left':h?`${h} h ${Math.round(min%60)} min left`:`${Math.round(min)} min left`);
+  $('left').textContent=(b.want!=null?b.prog.replace('Loading','Finding your place,'):b.prog)||(min<1?'Under a minute left':h?`${h} h ${Math.round(min%60)} min left`:`${Math.round(min)} min left`);
   $('pos').value=b.pos;$('fprog').firstChild.style.width=100*b.pos/Math.max(1,n-1)+'%';$('pct').textContent=Math.round(100*b.pos/Math.max(1,n-1))+'%';
   const at=a=>{let l=0,r=a.length-1;while(l<r){const m=(l+r+1)>>1;(a[m].i??a[m])<=b.pos?l=m:r=m-1}return l};
   if(b.pages.length>1){if(document.activeElement!==$('page'))$('page').value=at(b.pages)+1;$('pages').textContent='of '+b.pages.length.toLocaleString();$('pagel').hidden=$('nav').hidden=false}
@@ -371,7 +409,7 @@ function feed(first){
 function listen(){
   if(lis)return unlisten();
   if(!T)return say('Claude’s voice isn’t available in this view. Try the reader in Chrome or the Claude desktop app. Silent reading works everywhere.');
-  if(!cur?.W.length)return;stop();say('');if(cur.done&&cur.pos>=lastI())cur.pos=0;begin()}
+  if(!cur?.W.length||waiting())return;stop();say('');if(cur.done&&cur.pos>=lastI())cur.pos=0;begin()}
 function begin(){lis={id:++sid,b:cur,n:0,q:new Map,next:cur.pos,line:null,ms:0};$('listen').textContent='Stop reading aloud';ui();$('hint').textContent='Tap any word to listen from there.';feed(true)}
 function unlisten(quiet){if(!lis)return;lis=null;ui();clearTimeout(rt);if(!quiet)T.stop().catch(()=>{});$('listen').textContent='Read aloud';$('hint').textContent='Tap any word to start from there.';draw();save().then(lib)}
 function relisten(){if(!lis)return;lis.hold=true;clearTimeout(rt);rt=setTimeout(()=>{if(lis)begin()},400)}
@@ -392,7 +430,8 @@ function wireVoice(t){
     const s=lis,l=s?.line;if(!l||s.hold||l.id!==id)return;s.ms=ms;const x=ms*pace()/mspc;let j=s.at;while(j+1<l.idx.length&&l.cum[j+1]<=x)j++;
     if(j!==s.at){s.at=j;s.b.pos=l.idx[j];paint(l.idx[j]);status()}});
   t.onState(({state,reason})=>{if(state==='idle'&&lis&&!lis.hold&&reason!=='replaced'&&!/^(rate_limited|not_granted|upstream_error|unavailable)$/.test(reason)){if(reason==='completed'&&lis.b.done&&lis.next>=lis.b.W.length)lis.b.pos=lastI();unlisten(true)}})}
-function start(lead=0){if(playing||!cur?.W.length)return;if(cur.done&&cur.pos>=lastI())cur.pos=0;playing='first';climb=performance.now();due=climb+lead;$('play').textContent='Pause';ui();$('ctx').style.visibility='hidden';$('hint').textContent='Pause to see where you are.';requestAnimationFrame(frame)}
+const waiting=()=>cur?.want!=null&&(say('Your place is still loading. It will jump there in a moment.'),true);
+function start(lead=0){if(waiting())return;if(playing||!cur?.W.length)return;if(cur.done&&cur.pos>=lastI())cur.pos=0;playing='first';climb=performance.now();due=climb+lead;$('play').textContent='Pause';ui();$('ctx').style.visibility='hidden';$('hint').textContent='Pause to see where you are.';requestAnimationFrame(frame)}
 function stop(){unlisten();if(!playing)return;playing=false;$('play').textContent='Play';ui();$('ctx').style.visibility='';$('hint').textContent='Tap any word to start from there.';draw();save().then(lib)}
 /* the paragraph window */
 let near=null,view=null,was='';
@@ -410,7 +449,7 @@ function drawPara(v){
   for(let i=v.s;i<v.e;i++){const w=document.createElement(i>=b.pos&&i<b.pos+k?'mark':'span');w.textContent=b.W[i];w.dataset.i=i;out.push(w,' ')}
   $('ptext').replaceChildren(...out);$('ptext').scrollTop=0;$('ptext').querySelector('mark')?.scrollIntoView({block:'center'});
   $('pprev').disabled=v.s<=0;$('pnext').disabled=v.e>=b.W.length}
-function openPara(){if(!cur?.W.length)return;was=lis?'voice':'';stop();$('para').showModal();drawPara(paraAt(cur.pos));$('ptext').focus({preventScroll:true})}
+function openPara(){if(!cur?.W.length||waiting())return;was=lis?'voice':'';stop();$('para').showModal();drawPara(paraAt(cur.pos));$('ptext').focus({preventScroll:true})}
 function resume(i){$('para').close();if(i!=null)go(i);if(was==='voice')listen();else start(700)}
 function ui(){const on=!!(playing||lis);$('fplay').textContent=on?'Pause':'Play';$('reader').classList.toggle('go',on)}
 /* full screen: the reader covers the page; the browser's own full screen is added where it exists */
@@ -421,7 +460,7 @@ function setFull(on){
   else{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});$('full').focus({preventScroll:true})}
   if(cur)paint(cur.pos)}
 const toggle=()=>{playing||lis?stop():start()};
-function go(i){if(!cur)return;cur.pos=Math.max(0,Math.min(i,lastI()));if(lis){paint(cur.pos);status();relisten();return}if(playing){playing='first';due=performance.now();paint(cur.pos);status();requestAnimationFrame(()=>{})}else{draw();save()}}
+function go(i){if(!cur)return;if(cur.want!=null){cur.want=null;say('')}cur.pos=Math.max(0,Math.min(i,lastI()));if(lis){paint(cur.pos);status();relisten();return}if(playing){playing='first';due=performance.now();paint(cur.pos);status();requestAnimationFrame(()=>{})}else{draw();save()}}
 function sent(d){let i=cur.pos;if(d>0){while(i<lastI()&&!ends(i))i++;go(i+1)}else{i-=3;while(i>0&&!ends(i-1))i--;go(i)}}
 function setW(v){$('wpm').value=v;const o=$('wpmo');o.textContent=wpm();const s=document.createElement('small');s.textContent='words a minute';o.append(s);$('fw').textContent=wpm()+' wpm';for(const b of $('presets').children)b.classList.toggle('on',+b.textContent===wpm());if(cur&&!playing)status();prefs()}
 const PF=['wpm','chunk','size','pause','ramp','cite','voice','pace','tint'];
@@ -453,13 +492,22 @@ addEventListener('keydown',e=>{if($('para').open)return;
   if(e.target.matches('textarea,select,input[type=number],input[type=range]')||e.key===' '&&e.target.matches('button')||e.ctrlKey||e.metaKey||!cur)return;
   const k={' ':toggle,ArrowLeft:()=>sent(-1),ArrowRight:()=>sent(1),ArrowUp:()=>setW(wpm()+25),ArrowDown:()=>setW(wpm()-25),f:()=>setFull(!isFull()),p:openPara}[e.key];if(k&&!(e.target.type==='checkbox'&&e.key===' ')){e.preventDefault();k()}});
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();openMany([...e.dataTransfer.files])});
+addEventListener('pagehide',()=>note(cur));
 addEventListener('visibilitychange',()=>{if(document.hidden){stop();save()}});
 try{JSON.parse(ls.get('ow-prefs'))?.forEach((v,i)=>{const e=$(PF[i]);e.type==='checkbox'?e.checked=v:e.value=v})}catch{}
 tint();setW(wpm());
 if(!window.claude)$('aloud').hidden=$('ttsnote').hidden=true;
 window.claude?.use?.('tts').then(t=>t&&wireVoice(t)).catch(()=>{});
 const hot=window.claude?.hot;hot?.snapshot(()=>({d:$('paste').value}));hot?.ready?.(d=>{if(d?.d)$('paste').value=d.d});
-(async()=>{const id=ls.get('ow-open');if(!(id&&await openSaved(id))&&!(await openSaved('sample')))await sample();lib()})();
+if(window.claude?.use)wireCloud().catch(cloudDone);else cloudDone();
+(async()=>{
+  const id=ls.get('ow-open'),L=await all();L.forEach(seed);keep();if(cur)return;
+  if(!(id&&await openSaved(id))){
+    let ok=false;for(const m of L)if(m.id!=='sample'&&(ok=await openSaved(m.id)))break;
+    if(!ok&&!(await openSaved('sample')))await sample();
+    const p=id&&places.get(pkey(id));if(p&&isFile(pkey(id)))say(`“${p.name}” isn’t stored here yet. Open the file again and it will go to your place.`);
+  }
+  lib()})();
 }
 </script>
 </body></html>
