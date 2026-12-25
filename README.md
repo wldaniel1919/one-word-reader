@@ -22,6 +22,12 @@ Speed-read your PDFs and EPUBs one word at a time. Nothing to install, no accoun
 - Removes repeated headers and page numbers, and can skip citations such as (Smith, 2018) or [12]
 - Jumps by sentence, chapter or page, and remembers your place
 
+## Put it on your phone
+
+1. Open [the reader](https://wldaniel1919.github.io/one-word-reader/) in Safari on iPhone, or Chrome on Android.
+2. Choose **Add to Home Screen** or **Install app** from the share or browser menu.
+3. Open it once from the new icon while you're online. After that it works without a connection.
+
 ## Files it opens
 
 PDF, EPUB, TXT, Markdown and HTML. It can't read copy-protected books, Kindle files, or scanned PDFs that have no text layer.
@@ -43,4 +49,4 @@ Books are opened and stored in your own browser. They are never uploaded.
 
 ## How it's built
 
-One file, `index.html`, with [PDF.js](https://mozilla.github.io/pdf.js/) and [JSZip](https://stuk.github.io/jszip/) loaded from cdnjs. To run your own copy, open the file in a browser.
+A static web app: `index.html`, plus `sw.js`, which keeps a copy on the device. [PDF.js](https://mozilla.github.io/pdf.js/), [JSZip](https://stuk.github.io/jszip/) and the Atkinson Hyperlegible font are in `lib/` with their licenses. Host the folder on any HTTPS site to run your own copy.

@@ -2,7 +2,12 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>One word reader</title>
 <meta name="claude:search" content="A speed reading app (RSVP reader, like Spritz) that plays a PDF, EPUB or text file one word at a time at a chosen speed. Open a book, set words per minute, pause to see the passage, jump by sentence, chapter or page, or listen in a Claude voice while the words follow along. White reading stage with a blue focus letter, a full-screen reading view and a blue and black control panel.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Reader">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#17181b" media="(prefers-color-scheme: dark)">
+<style>@font-face{font-family:"Atkinson Hyperlegible";src:url(lib/atkinson-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible";src:url(lib/atkinson-700.woff2) format("woff2");font-weight:700;font-display:swap}</style>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#17181b);--ink:light-dark(#141414,#ececea);--soft:light-dark(#595959,#a9aaad);--line:light-dark(#d4d4d4,#3b3d42);--field:light-dark(#4f9dff,#000);--fink:light-dark(#000,#6cb2ff);--red:light-dark(#d3122a,#ff6b74);--focus:light-dark(#0b57e3,#62adff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -124,12 +129,12 @@ footer{padding-block:28px 48px}
 <section class="in sec"><h2><label for="paste">Paste text instead</label></h2><textarea id="paste" placeholder="Paste an article or chapter"></textarea><button id="usepaste">Read this</button></section>
 <footer class="in quiet">Opens PDF, EPUB, TXT, Markdown and HTML. Copy-protected books, Kindle files and scanned pages without a text layer can't be read. Keys: space plays, left and right move by sentence, up and down change speed, P opens the paragraph, F opens full screen, Escape closes it.</footer>
 </main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="lib/pdf.min.js"></script>
+<script src="lib/jszip.min.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
-const PDFW='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const PDFW='lib/pdf.worker.min.js';
 const GUIDE=`This is a sample, so you can try the speed before you open a book. Look at the colored letter and keep your eyes still. The words come to you, one at a time, in the same place.
 
 Start at a pace that feels easy. Most adults read somewhere between two hundred and three hundred words a minute. When that is comfortable, push the slider up a little and see how much you still take in.
@@ -510,4 +515,5 @@ if(window.claude?.use)wireCloud().catch(cloudDone);else cloudDone();
   lib()})();
 }
 </script>
+<script>if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 </body></html>
