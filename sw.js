@@ -1,8 +1,9 @@
 // Keeps the whole app on the device so it opens without a connection.
 // Change VERSION whenever any file below changes.
-const VERSION = 'reader-9a63830352';
+const VERSION = 'reader-375430d684';
 const FILES = [
   './',
+  'lab/',
   'manifest.webmanifest',
   'icons/icon-180.png',
   'icons/icon-192.png',
@@ -11,7 +12,11 @@ const FILES = [
   'lib/pdf.worker.min.js',
   'lib/jszip.min.js',
   'lib/atkinson-400.woff2',
-  'lib/atkinson-700.woff2'
+  'lib/atkinson-700.woff2',
+  'lab/manifest.webmanifest',
+  'lab/icon-180.png',
+  'lab/icon-192.png',
+  'lab/icon-512.png'
 ];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))).then(() => self.skipWaiting())));
@@ -20,5 +25,5 @@ self.addEventListener('activate', e => e.waitUntil(
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(caches.open(VERSION).then(c =>
-    c.match(e.request.mode === 'navigate' ? './' : e.request, {ignoreSearch: true})).then(hit => hit || fetch(e.request)));
+    c.match(e.request.mode === 'navigate' ? (/\/lab\/?(index\.html)?$/.test(new URL(e.request.url).pathname) ? 'lab/' : './') : e.request, {ignoreSearch: true})).then(hit => hit || fetch(e.request)));
 });

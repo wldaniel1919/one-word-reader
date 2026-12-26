@@ -28,6 +28,10 @@ Speed-read your PDFs and EPUBs one word at a time. Nothing to install, no accoun
 2. Choose **Add to Home Screen** or **Install app** from the share or browser menu.
 3. Open it once from the new icon while you're online. After that it works without a connection.
 
+## Experimental version
+
+[Open the lab](https://wldaniel1919.github.io/one-word-reader/lab/). It gives longer words more time, puts a blank pause between sentences, and asks what you remember every 1,000 words. A blind test compares its timing with even timing, using your own ratings.
+
 ## Files it opens
 
 PDF, EPUB, TXT, Markdown and HTML. It can't read copy-protected books, Kindle files, or scanned PDFs that have no text layer.
