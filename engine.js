@@ -51,7 +51,7 @@ async function readPdf(b,file){
   range.requestDataRange=(s,e)=>file.slice(s,e).arrayBuffer().then(a=>range.onDataRange(s,new Uint8Array(a)),()=>task.destroy());
   task.onPassword=()=>{task.destroy();b.locked=true};
   let doc;try{doc=await task.promise}catch(e){throw Error(b.locked?'This PDF is password-protected. Save an unlocked copy and open that.':'This PDF could not be read. It may be damaged.')}
-  const n=doc.numPages,seen=new Map;let buf=[],bad=0;
+  const n=doc.numPages,seen=new Map;let buf=[],bad=0,lh=0;
   const flush=()=>{
     for(const{L}of buf)new Set(L.filter((_,i)=>edge(L,i)).map(l=>key(l.t))).forEach(k=>seen.set(k,(seen.get(k)||0)+1));
     for(const{L:raw}of buf){
@@ -61,8 +61,8 @@ async function readPdf(b,file){
       for(const l of L){
         const end=b.W[b.W.length-1]||'',stop=/[.!?:]["'”’)\]]*$/.test(end);let brk=false;
         if(p){const g=p.y-l.y;brk=g>1.9*Math.max(p.h,l.h)||Math.abs(l.h-p.h)>.2*p.h&&g>0&&Math.abs(l.h-p.h)>1.5||stop&&(p.x1-p.x0<.85*wide||l.x0-p.x0>.8*l.h&&g>0)}
-        else brk=stop;
-        add(b,l.t,brk);p=l;
+        else brk=stop||lh>0&&Math.abs(l.h-lh)>Math.max(1.5,.2*lh); // a heading at the top of a page
+        add(b,l.t,brk);p=l;lh=l.h;
       }
     }
     buf=[];average(b);grew(b);

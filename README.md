@@ -8,7 +8,7 @@
 
 Skim, flow or focus through your PDFs and EPUBs. No account, and it works offline.
 
-[![The shelf, Skim and Focus screens](screenshot.png)](https://wldaniel1919.github.io/one-word-reader/)
+[![The shelf, the reading page and the chapter list](screenshot.png)](https://wldaniel1919.github.io/one-word-reader/)
 
 </div>
 
@@ -19,6 +19,8 @@ Skim, flow or focus through your PDFs and EPUBs. No account, and it works offlin
 - **Focus** shows one word at a time
 
 Tap to pause. Press and hold to slow down. In Skim and Flow, tap any word to read from there.
+
+Move between chapters with the bar under the ribbon. If a book has no contents list, the app looks for chapter headings itself.
 
 ## Put it on your phone
 

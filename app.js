@@ -7,7 +7,7 @@ Skim shows you the shape of a chapter. It plays the opening of each paragraph an
 Flow is for real reading. The whole page stays in view and a light moves along at your pace. If you lose the thread, just look back up the page, the way you would with a printed book.
 Focus shows one word at a time in the same spot, so your eyes can rest. It suits a small screen and a simple, well-written text. Tap to pause and you will see the full sentence again.
 Whenever a passage gets hard, press and hold anywhere on the page. The pace drops until you let go.
-The blue ribbon at the bottom is your book. It widens where the sentences run long and narrows where they are short, so you can see the slow water coming. Drag along it to travel.
+The blue ribbon at the bottom is your book. It widens where the sentences run long and narrows where they are short, so you can see the slow water coming. Drag along it to travel, or use the chapter bar beneath it.
 Now add a book of your own.`;
 
 /* settings and places: the only things kept besides your books */
@@ -54,6 +54,40 @@ function measure(b){ // words in all the openings, and the width of the ribbon
   const o=[...v].sort((x,y)=>x-y),lo=o[N*.05|0],hi=o[N*.95|0];
   const z=v.map(x=>hi>lo?Math.min(1,Math.max(0,(x-lo)/(hi-lo))):.5);b.rib=z.map((x,i)=>.22+.78*((z[i-1]??x)+2*x+(z[i+1]??x))/4)}
 
+/* chapters: from the file's own contents, or found by their headings when it has none */
+const plain=t=>t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const NAMED=/^(abstract|foreword|preface|prologue|introduction|epilogue|afterword|appendix( [a-z\d]+)?|acknowledge?ments|references|bibliography|glossary|notes|index)\b/i;
+const CHAP=/^(chapter|part|book|act|lesson|unit|module|lecture)\s+(\d+|[ivxlc]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty([- ]\w+)?)\b/i;
+const PAPER=/^(\d+\.?\s+)?(abstract|introduction|background|literature review|related work|theoretical framework|methods?|methodology|materials and methods|results|findings|analysis|discussion|general discussion|limitations|implications|conclusions?|references)$/i;
+function findChapters(b){
+  const W=b.W,H=[],st=[...b.P].sort((x,y)=>x-y);
+  const text=k=>{const s=st[k],e=st[k+1]??W.length;return e-s<=16&&!isStop(W[e-1])?W.slice(s,e).join(' '):''};
+  for(let k=0;k<st.length;k++){const t=text(k);if(!t||/(\. ?){3,}|…/.test(t))continue;
+    const kind=CHAP.test(t)?1:NAMED.test(t)&&t.length<60?2:PAPER.test(t)||/^\d{1,2}(\.\d{1,2})?\.?\s+\p{Lu}[\p{L}’'-]+/u.test(t)&&t.length<80&&!/\s\d+$/.test(t)?3:0;
+    if(!kind)continue;let title=t;
+    if(kind===1&&t.split(' ').length<=3){const x=text(k+1);if(x&&!CHAP.test(x)&&/^["“‘]?[\p{Lu}\d]/u.test(x))title+=': '+x}
+    H.push({t:title,i:st[k],kind})}
+  let L=H.filter(x=>x.kind===1).length>1?H.filter(x=>x.kind<3):H;
+  // four or more headings almost on top of each other are a printed contents page or a list
+  const keep=[];for(let a=0;a<L.length;){let z=a;while(z+1<L.length&&L[z+1].i-L[z].i<40)z++;const run=L.slice(a,z+1),head=x=>plain(x.t).split(' ').slice(0,x.kind===1?2:4).join(' ');
+    if(z-a<3)keep.push(...run);else{const x=run[run.length-1];if(run.slice(0,-1).some(y=>head(y)===head(x)))keep.push(x)} // the real first chapter, right after its own listing
+    a=z+1}
+  const seen=new Set;L=keep.filter(x=>{const q=plain(x.t);return!seen.has(q)&&seen.add(q)});
+  return L.length>1?L.slice(0,400).map(({t,i})=>({t,i})):[]}
+function prep(b){
+  let L=b.chapters.filter(x=>x.t?.trim()&&x.i<b.W.length);
+  if(L.length<2)L=findChapters(b);
+  else if(b.pages.length>1)for(const x of L){ // bookmarks point at a page: move to the heading on it
+    const q=plain(x.t).split(' ').slice(0,5);let g=0,h=b.pages.length-1;while(g<h){const m=(g+h+1)>>1;b.pages[m]<=x.i?g=m:h=m-1}
+    const end=b.pages[g+1]??b.W.length;for(let j=x.i;j<end;j++)if(b.P.has(j)&&plain(b.W.slice(j,j+q.length+2).join(' ')).startsWith(q.join(' '))){x.i=j;break}}
+  b.chapters=L.map((x,n)=>({x,n})).sort((p,q)=>p.x.i-q.x.i||p.n-q.n).map(o=>o.x)}
+function at(b){let l=-1,h=b.chapters.length-1;while(l<h){const m=(l+h+1)>>1;b.chapters[m].i<=b.pos?l=m:h=m-1}return l}
+const mins=n=>{const m=n/S.wpm;return m<1?'under a minute':m<60?`${Math.round(m)} min`:`${m/60|0} h ${Math.round(m%60)} min`};
+function chapter(d){
+  const b=cur,L=b?.chapters||[];if(!L.length)return;const k=at(b);
+  if(d>0){const x=L.find(x=>x.i>b.pos);if(x)go(x.i)}
+  else{const s=k<0?0:L[k].i;if(b.pos-s>25)return go(s);let j=k-1;while(j>=0&&L[j].i>=s)j--;go(j>=0?L[j].i:0)}}
+
 /* opening books */
 async function openFiles(fs){for(const[i,f]of[...fs].entries())await openFile(f,i>0)}
 async function openFile(f,quiet){
@@ -74,7 +108,7 @@ async function openFile(f,quiet){
   busy.delete(id);shelf()}
 async function finish(b){
   b.done=true;b.prog='';average(b);if(b.want!=null){b.pos=Math.min(b.want,b.W.length-1);b.want=null;b.saw=b.pos}
-  measure(b);note(b,true);navigator.storage?.persist?.().catch(()=>{});
+  prep(b);measure(b);note(b,true);navigator.storage?.persist?.().catch(()=>{});
   if(!b.demo){await put('text',{id:b.id,t:pack(b)});await put('meta',meta(b))}
   if(cur===b){if(!playing)draw();label();if(b.warn)say(b.warn);ls.set('ow-open',b.id)}}
 async function openSaved(id){
@@ -83,7 +117,7 @@ async function openSaved(id){
   const m=await get('meta',id),t=await get('text',id);if(!m||!t)return false;
   const b=Object.assign(make(id,m.name),{pages:m.pages||[],chapters:m.chapters||[],pos:m.pos,done:true});unpack(b,t.t);
   const k=pkey(id),p=places.get(k),at=m.pat??m.at;if(!p||p.at<at)places.set(k,{pos:m.pos,n:m.n,name:m.name,at});
-  aim(b);average(b);measure(b);enter(b);ls.set('ow-open',id);return true}
+  prep(b);aim(b);average(b);measure(b);enter(b);ls.set('ow-open',id);return true}
 function demo(){const b=make('demo','How this works');b.demo=true;addText(b,SAMPLE);b.done=true;average(b);measure(b);return b}
 function grew(b){ // called by the PDF and EPUB readers as text arrives
   if(b.want!=null&&b.W.length>b.want){b.pos=b.want;b.want=null;b.saw=b.pos;if(cur===b){R=null;draw()}}
@@ -98,8 +132,10 @@ function draw(){if(!cur)return;if(!cur.W.length||cur.want!=null){$('text').repla
   cur.pos=Math.min(cur.pos,last());if(S.mode==='focus')focusWord(cur.pos),sentence();else light(cur.pos,true);ribbon()}
 function label(){
   const b=cur;if(!b||$('read').hidden)return;const n=b.W.length;
-  let c='';for(const x of b.chapters){if(x.i<=b.pos)c=x.t.trim();else break}
-  $('where').textContent=c||b.name;$('pc').textContent=Math.round(100*b.pos/Math.max(1,n-1))+'%';
+  const L=b.done?b.chapters:[],k=L.length?at(b):-1,nx=L.find(x=>x.i>b.pos);
+  $('where').textContent=b.name;$('ct').textContent=L.length?(k<0?'Before the first chapter':L[k].t.trim()):b.pages.length>1?'Go to a page':'Chapters';
+  $('cl').textContent=L.length?`${mins(((nx?.i??n)-b.pos)*(S.mode==='skim'?b.share||.35:1))} left in chapter`.replace(/^u/,'U'):b.done?'No chapters found':'Looking for chapters';
+  $('cp').disabled=!L.length||b.pos===0;$('cn').disabled=!nx;$('pc').textContent=Math.round(100*b.pos/Math.max(1,n-1))+'%';
   const m=(n-b.pos)*(S.mode==='skim'?b.share||.35:1)/S.wpm,h=m/60|0;
   $('left').textContent=b.prog?(b.want!=null?b.prog.replace('Loading','Finding your place,'):b.prog):m<1?'Under a minute left':h?`${h} h ${Math.round(m%60)} min left`:`${Math.round(m)} min left`;
   $('stream').setAttribute('aria-valuenow',Math.round(100*b.pos/Math.max(1,n-1)))}
@@ -166,7 +202,8 @@ function ribbon(){
   const X=i=>8+(w-16)*i/(N-1),mid=i=>h/2+Math.sin(i*.42)*h*.09,A=h*.34,f=Math.max(0,Math.min(1,cur.pos/Math.max(1,(cur.done?cur.W.length:Math.max(cur.W.length,places.get(pkey(cur.id))?.n||0))-1))),px=8+(w-16)*f;
   g.beginPath();g.moveTo(X(0),mid(0)-v[0]*A);for(let i=1;i<N;i++){const a=(X(i-1)+X(i))/2;g.bezierCurveTo(a,mid(i-1)-v[i-1]*A,a,mid(i)-v[i]*A,X(i),mid(i)-v[i]*A)}
   for(let i=N-1;i>=0;i--){if(i===N-1){g.lineTo(X(i),mid(i)+v[i]*A);continue}const a=(X(i+1)+X(i))/2;g.bezierCurveTo(a,mid(i+1)+v[i+1]*A,a,mid(i)+v[i]*A,X(i),mid(i)+v[i]*A)}g.closePath();
-  g.save();g.clip();g.fillStyle=pick('--line');g.fillRect(0,0,w,h);g.fillStyle=pick('--blue');g.fillRect(0,0,px,h);g.restore();
+  g.save();g.clip();g.fillStyle=pick('--line');g.fillRect(0,0,w,h);g.fillStyle=pick('--blue');g.fillRect(0,0,px,h);
+  const T=cur.done?cur.chapters.filter(x=>x.i>0&&!/^\u2003/.test(x.t)):[];if(T.length<=60){g.fillStyle=pick('--bg');for(const x of T)g.fillRect(8+(w-16)*x.i/Math.max(1,cur.W.length-1)-1,0,2,h)}g.restore();
   g.fillStyle=pick('--ink');g.beginPath();g.roundRect(px-2,2,4,h-4,2);g.fill()}
 const probe=document.createElement('i');probe.style.display='none';document.body.append(probe);
 const pick=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
@@ -193,9 +230,17 @@ $('out').onclick=()=>leave();addEventListener('hashchange',()=>{if(location.hash
 const sheet=d=>{stop();$(d).showModal()};
 for(const d of document.querySelectorAll('dialog')){d.addEventListener('click',e=>{if(e.target===d||e.target.classList.contains('close'))d.close()})}
 $('aa').onclick=()=>sheet('dset');$('rate').onclick=()=>sheet('dspd');$('sr').oninput=e=>speed(+e.target.value);$('bwhy').onclick=()=>sheet('why');$('bpaste').onclick=()=>sheet('dpaste');
-$('where').onclick=()=>{const b=cur,t=$('toc');if(b.chapters.length<2&&b.pages.length<2)return;let k=-1;b.chapters.forEach((x,i)=>{if(x.i<=b.pos)k=i});
-  t.replaceChildren(...b.chapters.map((x,i)=>{const l=document.createElement('li'),q=document.createElement('button');q.textContent=x.t;if(i===k)q.className='cur';q.onclick=()=>{$('dtoc').close();go(x.i)};l.append(q);return l}));
-  $('pgl').hidden=b.pages.length<2;let g=0;for(let i=0;i<b.pages.length&&b.pages[i]<=b.pos;i++)g=i;$('pg').value=g+1;$('pg').max=b.pages.length;sheet('dtoc');t.querySelector('.cur')?.scrollIntoView({block:'center'})};
+function contents(){
+  const b=cur;if(!b?.W.length)return;const L=b.done?b.chapters:[],k=L.length?at(b):-1,n=b.W.length;
+  $('toc').replaceChildren(...L.map((x,i)=>{const l=document.createElement('li'),q=document.createElement('button'),t=document.createElement('span'),m=document.createElement('small');
+    t.textContent=x.t.trim();m.textContent=mins((L.slice(i+1).find(y=>y.i>x.i)?.i??n)-x.i).replace('under a minute','1 min');if(/^\u2003/.test(x.t))q.classList.add('sub');if(i<k)q.classList.add('done');if(i===k){q.classList.add('cur');q.setAttribute('aria-current','true')}
+    q.onclick=()=>{$('dtoc').close();go(x.i)};q.append(t,m);l.append(q);return l}));
+  $('none').hidden=L.length>0;$('none').textContent=b.done?'No chapters were found in this book. '+(b.pages.length>1?'You can still jump to a page.':'Drag the ribbon to move through it.'):'Chapters appear once the book has finished loading.';
+  $('ff').hidden=L.length<20;$('find').value='';
+  $('pgl').hidden=b.pages.length<2;let g=0;for(let i=0;i<b.pages.length&&b.pages[i]<=b.pos;i++)g=i;$('pg').value=g+1;$('pg').max=b.pages.length;$('pgt').textContent=`Go to page (of ${b.pages.length.toLocaleString()})`;
+  sheet('dtoc');$('toc').querySelector('.cur')?.scrollIntoView({block:'center'})}
+$('where').onclick=$('cb').onclick=contents;$('cp').onclick=()=>chapter(-1);$('cn').onclick=()=>chapter(1);
+$('find').oninput=e=>{const q=plain(e.target.value);for(const l of $('toc').children)l.hidden=!plain(l.firstChild.firstChild.textContent).includes(q)};
 $('pg').onchange=e=>{const b=cur;$('dtoc').close();go(b.pages[Math.max(1,Math.min(+e.target.value||1,b.pages.length))-1])};
 $('size').oninput=e=>{S.size=+e.target.value;keepS();look();if(cur)draw()};$('theme').onchange=e=>{S.theme=e.target.value;keepS();look();ribbon();shelf()};
 $('breath').onchange=e=>{S.breath=e.target.checked;keepS();if(cur)average(cur)};$('cite').onchange=e=>{S.cite=e.target.checked;keepS()};
@@ -203,7 +248,7 @@ $('usep').onclick=async()=>{const t=$('paste').value.trim();if(!t)return;$('past
 $('add').onclick=()=>$('file').click();$('file').onchange=e=>{const f=[...e.target.files];e.target.value='';openFiles(f)};
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();openFiles([...e.dataTransfer.files])});
 addEventListener('keydown',e=>{if($('read').hidden||document.querySelector('dialog[open]')||e.metaKey||e.ctrlKey||e.key===' '&&e.target.matches('button'))return;
-  const k={' ':()=>playing?stop():start(),ArrowLeft:()=>hop(-1),ArrowRight:()=>hop(1),ArrowUp:()=>speed(S.wpm+25),ArrowDown:()=>speed(S.wpm-25),1:()=>$('modes').children[0].click(),2:()=>$('modes').children[1].click(),3:()=>$('modes').children[2].click(),Escape:leave}[e.key];if(k){e.preventDefault();k()}});
+  const k={' ':()=>playing?stop():start(),ArrowLeft:()=>hop(-1),ArrowRight:()=>hop(1),ArrowUp:()=>speed(S.wpm+25),ArrowDown:()=>speed(S.wpm-25),'[':()=>chapter(-1),']':()=>chapter(1),c:contents,1:()=>$('modes').children[0].click(),2:()=>$('modes').children[1].click(),3:()=>$('modes').children[2].click(),Escape:leave}[e.key];if(k){e.preventDefault();k()}});
 addEventListener('pagehide',()=>note(cur));addEventListener('visibilitychange',()=>{if(document.hidden){stop();save()}});
 new ResizeObserver(()=>{if(!$('read').hidden&&cur&&!playing){R&&S.mode!=='focus'?light(cur.pos,true):draw()}ribbon()}).observe($('view'));
 const darkQ=matchMedia('(prefers-color-scheme:dark)');darkQ.addEventListener('change',()=>{ribbon();tint();shelf()});
