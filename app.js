@@ -1,8 +1,8 @@
 const $=i=>document.getElementById(i);
-const PDFW='../lib/pdf.worker.min.js';
+const PDFW='lib/pdf.worker.min.js';
 const root=document.documentElement,calm=matchMedia('(prefers-reduced-motion:reduce)');
-const SAMPLE=`How Slipstream works
-Reading faster is mostly a matter of choosing. Some pages deserve every word, and some only need a look. Slipstream gives you three ways through a page, and you can switch between them at any point.
+const SAMPLE=`How this works
+Reading faster is mostly a matter of choosing. Some pages deserve every word, and some only need a look. You have three ways through a page, and you can switch between them at any point.
 Skim shows you the shape of a chapter. It plays the opening of each paragraph and moves on, while the rest stays on the page in case something catches your eye. Tap any word to read from there.
 Flow is for real reading. The whole page stays in view and a light moves along at your pace. If you lose the thread, just look back up the page, the way you would with a printed book.
 Focus shows one word at a time in the same spot, so your eyes can rest. It suits a small screen and a simple, well-written text. Tap to pause and you will see the full sentence again.
@@ -12,8 +12,8 @@ Now add a book of your own.`;
 
 /* settings and places: the only things kept besides your books */
 let S={mode:'flow',wpm:300,size:21,theme:'auto',breath:true,cite:false};
-try{Object.assign(S,JSON.parse(ls.get('slip-prefs')))}catch{}
-const keepS=()=>ls.set('slip-prefs',JSON.stringify(S));
+try{Object.assign(S,JSON.parse(ls.get('read-prefs')||ls.get('slip-prefs')))}catch{}
+const keepS=()=>ls.set('read-prefs',JSON.stringify(S));
 const places=new Map(Object.entries((()=>{try{return JSON.parse(ls.get('ow-places'))||{}}catch{return{}}})()));
 const pkey=id=>/^(sample$|paste\|)/.test(id)?id:'f'+id.slice(id.lastIndexOf('|')+1),isFile=k=>/^f\d+$/.test(k);
 const keepP=()=>ls.set('ow-places',JSON.stringify(Object.fromEntries(places)));
@@ -84,7 +84,7 @@ async function openSaved(id){
   const b=Object.assign(make(id,m.name),{pages:m.pages||[],chapters:m.chapters||[],pos:m.pos,done:true});unpack(b,t.t);
   const k=pkey(id),p=places.get(k),at=m.pat??m.at;if(!p||p.at<at)places.set(k,{pos:m.pos,n:m.n,name:m.name,at});
   aim(b);average(b);measure(b);enter(b);ls.set('ow-open',id);return true}
-function demo(){const b=make('demo','How Slipstream works');b.demo=true;addText(b,SAMPLE);b.done=true;average(b);measure(b);return b}
+function demo(){const b=make('demo','How this works');b.demo=true;addText(b,SAMPLE);b.done=true;average(b);measure(b);return b}
 function grew(b){ // called by the PDF and EPUB readers as text arrives
   if(b.want!=null&&b.W.length>b.want){b.pos=b.want;b.want=null;b.saw=b.pos;if(cur===b){R=null;draw()}}
   if(cur!==b)return;if(!R&&b.want==null)draw();else grow();label()}
@@ -243,10 +243,12 @@ async function shelf(){
     o.className='open';c.className='cover';c.style.display='block';c.innerHTML=art(m.name);t.textContent=m.name;i.style.width=pc(m)+'%';c.append(t,i);s.textContent=m.away?'Place saved. Tap to add the file again.':pc(m)>=99?'Finished':`${pc(m)}% read`;o.append(c,s);o.onclick=()=>open(m);
     x.className='x';x.textContent='✕';x.setAttribute('aria-label','Remove '+m.name);x.onclick=async()=>{if(!x.classList.contains('sure')){x.classList.add('sure');x.textContent='Remove?';return}
       if(cur?.id===m.id){cur.gone=true;cur=null}places.delete(m.away?m.id:pkey(m.id));keepP();if(!m.away)await del(m.id);shelf()};l.append(o,x);return l}));
-  if(!L.length){const l=document.createElement('li'),o=document.createElement('button'),c=document.createElement('span'),t=document.createElement('b'),s=document.createElement('small');o.className='open';c.className='cover';c.style.display='block';c.innerHTML=art('tour');t.textContent='How Slipstream works';c.append(t);s.textContent='Two-minute tour';o.append(c,s);o.onclick=()=>enter(demo());l.append(o);$('shelf').append(l)}}
+  if(!L.length){const l=document.createElement('li'),o=document.createElement('button'),c=document.createElement('span'),t=document.createElement('b'),s=document.createElement('small');o.className='open';c.className='cover';c.style.display='block';c.innerHTML=art('tour');t.textContent='How this works';c.append(t);s.textContent='Two-minute tour';o.append(c,s);o.onclick=()=>enter(demo());l.append(o);$('shelf').append(l)}}
 $('edit').onclick=()=>{const e=$('home').classList.toggle('edit');$('edit').textContent=e?'Done':'Edit';if(!e)shelf()};
 
-for(const k of['lab-log','lab-prefs'])try{localStorage.removeItem(k)}catch{}
+/* clear what earlier versions left on this device */
+keepS();for(const k of['lab-log','lab-prefs','ow-prefs','slip-prefs'])try{localStorage.removeItem(k)}catch{}
+del('sample');places.delete('sample');keepP();
 if(location.hash)history.replaceState(null,'',location.pathname);
 look();speed(S.wpm);ui();shelf();seaOn();
-if('serviceWorker'in navigator)navigator.serviceWorker.register('../sw.js').catch(()=>{});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

@@ -1,4 +1,4 @@
-/* Shared with the regular reader: on-device storage, and reading PDF, EPUB and HTML into words. */
+/* On-device storage, and reading PDF, EPUB and HTML into words. */
 /* storage: IndexedDB, with an in-memory fallback */
 const mem={meta:new Map,text:new Map};let dbp;
 const db=()=>dbp??=new Promise(r=>{try{const q=indexedDB.open('oneword',1);q.onupgradeneeded=()=>{q.result.createObjectStore('meta',{keyPath:'id'});q.result.createObjectStore('text',{keyPath:'id'})};q.onsuccess=()=>r(q.result);q.onerror=q.onblocked=()=>r(null)}catch{r(null)}});

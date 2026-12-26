@@ -1,535 +1,150 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>One word reader</title>
-<meta name="claude:search" content="A speed reading app (RSVP reader, like Spritz) that plays a PDF, EPUB or text file one word at a time at a chosen speed. Open a book, set words per minute, pause to see the passage, jump by sentence, chapter or page, or listen in a Claude voice while the words follow along. White reading stage with a blue focus letter, a full-screen reading view and a blue and black control panel.">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Reader">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#17181b" media="(prefers-color-scheme: dark)">
-<style>@font-face{font-family:"Atkinson Hyperlegible";src:url(lib/atkinson-400.woff2) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"Atkinson Hyperlegible";src:url(lib/atkinson-700.woff2) format("woff2");font-weight:700;font-display:swap}</style>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Read</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Read"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a5cff">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#17181b);--ink:light-dark(#141414,#ececea);--soft:light-dark(#595959,#a9aaad);--line:light-dark(#d4d4d4,#3b3d42);--field:light-dark(#4f9dff,#000);--fink:light-dark(#000,#6cb2ff);--red:light-dark(#d3122a,#ff6b74);--focus:light-dark(#0b57e3,#62adff)}
+@font-face{font-family:Literata;src:url(lib/literata.woff2) format("woff2");font-weight:200 900;font-display:swap}
+@font-face{font-family:"Instrument Sans";src:url(lib/instrument.woff2) format("woff2");font-weight:400 700;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#000);--ink:light-dark(#0b0d14,#eef1fb);--dim:light-dark(#5d6474,#8d95a8);--off:light-dark(#6c7384,#6f778a);--line:light-dark(#dfe3ee,#232837);--blue:light-dark(#1a5cff,#5b94ff);--glow:light-dark(#cfdeff,#143a86);--field:light-dark(#1a5cff,#02040b);--on:#fff;--sheet:light-dark(#fff,#0c0f18)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",Verdana,sans-serif;overflow-x:clip}
-.in{max-width:1000px;margin:auto;padding:0 16px}
-button,select,input,textarea,.btn{font:inherit;color:inherit}
-button,.btn,select{min-height:44px;border:1.5px solid currentColor;border-radius:8px;background:none;padding:8px 14px;cursor:pointer}
-.btn{display:inline-flex;align-items:center}
-.solid{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
-:focus-visible,.btn:focus-within{outline:3px solid var(--red);outline-offset:2px}
-h1,h2{line-height:1.05;margin:0}h2{font-size:26px}
-[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.serif{font-family:Literata,Georgia,serif;font-weight:500;letter-spacing:-.015em;line-height:1.08;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;min-height:44px}
+svg{display:block}[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:8px}
+.pill{border-radius:99px;padding:12px 22px;font-weight:600}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
+
+<main id="home">
 <style>
-header .in{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px}
-h1{font-size:22px}
-.btn input{position:absolute;opacity:0;width:1px;height:1px}
-#info{display:flex;justify-content:space-between;gap:16px;color:var(--soft);font-size:14px}
-#name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#left{flex:none}
-#stage{position:relative;height:clamp(190px,34vh,340px);display:flex;align-items:center;cursor:pointer;user-select:none;-webkit-user-select:none;overflow:hidden}
-#stage::before,#stage::after{content:"";position:absolute;left:0;right:0;height:2px;background:var(--ink)}
-#stage::before{top:18px}#stage::after{bottom:18px}
-#stage i{position:absolute;left:40%;width:2px;height:16px;background:var(--focus)}
-#stage i:first-of-type{top:18px}#stage i:last-of-type{bottom:18px}
-#word{position:relative;width:100%;height:1.3em;line-height:1.3;white-space:pre}
-#word span{position:absolute;top:0}#mid{color:var(--focus);left:40%;transform:translateX(-50%);font-weight:700}
-#msg{padding:10px 16px;color:var(--red);font-weight:700;margin:0 auto;max-width:1000px}
-#reader{position:relative;background:var(--bg)}
-#reader[data-f=red]{--focus:var(--red)}#reader[data-f=none] #mid{color:inherit;font-weight:400}
-#full{position:absolute;right:16px;top:calc(clamp(190px,34vh,340px) - 70px);z-index:1;background:var(--bg);font-size:14px;padding:6px 12px}
-#fbar{display:none}
-#peek{display:grid;grid-template-columns:1fr auto;gap:4px 14px;align-items:center;width:calc(100% - 32px);max-width:968px;margin:0 auto 16px;padding:8px 14px;text-align:start;border-color:var(--line);transition:opacity .25s}
-#peek span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:14px;line-height:1.4;color:var(--soft)}
-#peek b{color:var(--focus)}#reader.go #peek{opacity:.55}#reader.go #peek:focus-visible{opacity:1}
-#reader[data-f=none]{--focus:var(--ink)}
-#para{width:min(720px,100%);max-width:100%;max-height:86dvh;margin:auto auto 0;padding:0;border:0;border-top:4px solid var(--focus);border-radius:14px 14px 0 0;background:var(--bg);color:var(--ink)}
-#para[open]{display:flex;flex-direction:column}#para::backdrop{background:#0009}
-#para h2{font-size:18px;padding:16px 18px 0}#para .quiet{padding:0 18px}
-#ptext{overflow-y:auto;overscroll-behavior:contain;padding:12px 18px;margin:0;font-size:20px;line-height:1.75;flex:1 1 auto}
-#ptext span,#ptext mark{cursor:pointer;padding:3px 1px;border-radius:4px}#ptext mark{background:var(--focus);color:var(--bg)}
-@media(hover:hover){#ptext span:hover{background:var(--line)}}
-#ptext:focus-visible{outline-offset:-3px;outline-color:var(--line)}
-#pbar{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 18px 18px;border-top:1.5px solid var(--line)}
-#pgo{background:var(--focus);color:var(--bg);border-color:var(--focus);font-weight:700}#pbar button:disabled{opacity:.4;cursor:default}
-@media(max-height:480px){#pbar{grid-template-columns:repeat(4,auto);padding-block:8px}.full #peek{margin-bottom:8px}#peek span{-webkit-line-clamp:1}#ptext{font-size:18px;line-height:1.6}#para h2{padding-top:8px}}
-html.full{overflow:hidden}
-.full #reader{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;height:100dvh}
-.full #stage{flex:1;height:auto}.full #full{display:none}
-.full #fbar{display:grid;gap:10px;padding:0 16px 16px;transition:opacity .25s}
-.full #reader.go #fbar{opacity:.4}.full #reader.go #fbar:has(:focus-visible){opacity:1}@media(hover:hover){.full #reader.go #fbar:hover{opacity:1}}
-#fbar .row{justify-content:center}#fplay{min-width:104px;background:var(--focus);color:var(--bg);border-color:var(--focus);font-weight:700}
-#fprog{height:4px;background:var(--line);margin:0 -16px}#fprog b{display:block;height:100%;width:0;background:var(--focus)}
-#fw{min-width:84px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
-@media(max-width:560px){#fbar button{flex:1 1 28%}#fbar #fw{flex:1 1 28%}}
-@media(max-height:480px){#fbar .row{flex-wrap:nowrap}#fbar button,#fbar #fw{flex:0 1 auto;white-space:nowrap;padding-inline:10px}}
+#hero{position:relative;background:var(--field);color:var(--on);min-height:min(74svh,640px);display:flex;flex-direction:column;overflow:hidden;padding:calc(env(safe-area-inset-top) + 18px) 22px 26px}
+#sea{position:absolute;inset:0;width:100%;height:100%}
+#hero>*:not(#sea){position:relative}
+.bar{display:flex;justify-content:space-between;align-items:center}
+.mark{font-size:22px;font-weight:600}
+#hero .pill{background:#fff;color:#0b1430}#hero .ghost{background:#0003;color:#fff;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#now{margin-top:auto;max-width:720px}
+#now h1{font-size:clamp(34px,9.4vw,60px);text-wrap:balance;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:.22em;margin-bottom:-.14em}
+#now p{margin:12px 0 20px;font-size:17px;opacity:.94}
+#shelfw{max-width:1100px;margin:auto;padding:34px 22px calc(env(safe-area-inset-bottom) + 40px)}
+#shelfw h2{font-size:28px}
+#shelf{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:26px 18px}
+#shelf li{position:relative}
+#shelf .open{display:block;width:100%;text-align:left}
+.cover{position:relative;aspect-ratio:2/3;border-radius:5px 10px 10px 5px;overflow:hidden;box-shadow:0 14px 26px -14px #001a5c88,inset 3px 0 0 #fff3;color:#fff;transition:transform .25s}
+#shelf .open:active .cover{transform:scale(.97)}
+.cover svg{position:absolute;inset:0;width:100%;height:100%}
+.cover b{position:absolute;left:14px;right:12px;top:14px;font:500 17px/1.16 Literata,Georgia,serif;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.cover i{position:absolute;left:0;bottom:0;height:5px;background:#fff}
+#shelf small{display:block;margin-top:10px;color:var(--dim);font-size:14px;line-height:1.35}
+#shelf .x{display:none;position:absolute;right:6px;top:6px;width:44px;height:44px;border-radius:50%;background:#000;color:#fff;font-weight:700}
+.edit #shelf .x{display:block}#shelf .x.sure{width:auto;padding:0 16px;background:#fff;color:#000}
+.text{color:var(--blue);font-weight:600;padding:0 4px}
+#msg{background:var(--glow);border-radius:14px;padding:12px 16px;margin:0 0 22px}
+#more{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:38px;border-top:1px solid var(--line);padding-top:14px}
+#more a{display:inline-flex;align-items:center;min-height:44px;color:var(--blue);font-weight:600;text-decoration:none}
+#priv{color:var(--dim);font-size:14px;margin:8px 0 0}
 </style>
-<header><div class="in"><h1>One word reader</h1><label class="btn solid">Open books<input type="file" id="file" multiple accept=".pdf,.epub,.txt,.md,.html,.htm,.xhtml"></label></div></header>
-<main>
-<div class="in"><div id="info"><span id="name"></span><span id="left"></span></div>
-</div>
-<p id="msg" role="status" hidden></p>
-<div id="reader" data-f="blue">
-<div id="stage" title="Tap to play or pause"><i></i><div id="word" aria-hidden="true"><span id="pre"></span><span id="mid"></span><span id="post"></span></div><i></i></div><button id="full">Full screen</button>
-<button id="peek"><span></span><b>Reread</b></button>
-<dialog id="para" aria-labelledby="ph"><h2 id="ph">Reread the paragraph</h2><p class="quiet">Tap any word to go back to word by word from there.</p><p id="ptext" tabindex="0"></p>
-<div id="pbar"><button id="pprev">Previous paragraph</button><button id="pnext">Next paragraph</button><button id="pclose">Close</button><button id="pgo">Keep reading</button></div></dialog>
-<div id="fbar" role="group" aria-label="Reading controls"><div id="fprog" aria-hidden="true"><b></b></div>
-<div class="row"><button id="fback" aria-label="Back a sentence">Back</button><button id="fplay">Play</button><button id="ffwd" aria-label="Skip a sentence">Skip</button><button id="slow" aria-label="Slower by 25 words a minute">Slower</button><output id="fw"></output><button id="fast" aria-label="Faster by 25 words a minute">Faster</button><button id="fexit">Exit full screen</button></div></div></div>
-<style>
-#panel{background:var(--field);color:var(--fink);padding:18px 0 22px}
-#panel .in{display:grid;gap:16px}
-#seek{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;font-size:14px}
-input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--fink);background:none}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-#play{min-width:110px;background:var(--fink);color:var(--field);border-color:var(--fink);font-weight:700}
-#speed{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:center}
-#speed output{font-size:52px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
-#speed small{display:block;font-size:14px;font-weight:400;line-height:1.4}
-.opts label{display:inline-flex;gap:8px;align-items:center;min-height:44px}
-.opts input[type=checkbox]{width:20px;height:20px;accent-color:var(--fink)}
-.opts select{padding:6px 8px}select option{color:#141414;background:#fff}
-#size{width:130px}#presets .on{background:var(--fink);color:var(--field)}@media(max-width:480px){#play{flex:1 1 100%}#back,#fwd{flex:1;padding-inline:6px}}
-#chap{max-width:100%;flex:1 1 200px}#page{width:84px;min-height:44px;border:1.5px solid;border-radius:8px;background:none;padding:6px 10px}
-</style>
-<section id="panel" aria-label="Controls"><div class="in">
-<div id="seek"><input type="range" id="pos" min="0" max="1" value="0" aria-label="Position in book"><span id="pct"></span></div>
-<div class="row"><button id="play">Play</button><button id="back">Back a sentence</button><button id="fwd">Skip a sentence</button></div>
-<div class="row opts" id="aloud"><button id="listen">Read aloud</button>
-<label>Voice <select id="voice"><option value="">My Claude voice</option><option value="buttery">Buttery</option><option value="airy">Airy</option><option value="glassy">Glassy</option><option value="rounded">Rounded</option></select></label>
-<label>Voice pace <select id="pace"><option value="0.7">0.7x</option><option value="0.85">0.85x</option><option value="1" selected>1x</option><option value="1.15">1.15x</option><option value="1.3">1.3x</option><option value="1.5">1.5x</option></select></label></div>
-<div id="speed"><output id="wpmo" for="wpm"></output><input type="range" id="wpm" min="100" max="1500" step="25" value="300" aria-label="Words per minute">
-<div class="row" id="presets" style="grid-column:1/-1"></div></div>
-<div class="row" id="nav"><select id="chap" aria-label="Chapter"></select><label id="pagel">Page <input id="page" type="number" min="1" inputmode="numeric"> <span id="pages"></span></label></div>
-<div class="row opts">
-<label>Show <select id="chunk"><option value="1">1 word</option><option value="2">2 words</option><option value="3">3 words</option></select></label>
-<label>Focus letter <select id="tint"><option value="blue">Blue</option><option value="red">Red</option><option value="none">No color</option></select></label>
-<label>Size <input type="range" id="size" min="28" max="110" value="60"></label>
-<label><input type="checkbox" id="pause" checked> Linger on punctuation and long words</label>
-<label><input type="checkbox" id="skim"> Skim: only the start of each paragraph</label>
-<label><input type="checkbox" id="ramp"> Climb 25 wpm every 30 seconds</label>
-<label><input type="checkbox" id="cite"> Skip citations</label>
-</div></div></section>
-<style>
-.sec{padding-block:28px 0}
-#ctx{font-size:18px;line-height:1.7;max-width:70ch;margin:12px 0 0;min-height:200px}
-#ctx p{margin:0 0 .8em}#ctx span{cursor:pointer}#ctx mark{background:var(--field);color:var(--fink);padding:2px 3px;border-radius:3px}
-.quiet{color:var(--soft);font-size:15px;margin:6px 0 0}
-</style>
-<section class="in sec"><h2>The passage</h2><p class="quiet" id="hint">Tap any word to start from there.</p><div id="ctx"></div></section>
-<style>
-#lib{list-style:none;margin:12px 0 0;padding:0}
-#lib li{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;border-top:1.5px solid var(--line);padding:10px 0}
-#lib .t{border:0;padding:4px 0;text-align:left;border-radius:0}#lib b{display:block;overflow-wrap:anywhere}#lib small{color:var(--soft);font-size:14px}
-textarea{width:100%;min-height:120px;border:1.5px solid var(--line);border-radius:8px;background:none;padding:12px;margin:12px 0 10px;resize:vertical}
-footer{padding-block:28px 48px}
-</style>
-<section class="in sec"><h2>Your books</h2><p class="quiet">Books stay in this browser. Files are never uploaded.<span id="cloudnote" hidden> Your place and book titles are saved privately to your Claude account, so you can pick up again on another device.</span><span id="ttsnote"> Read aloud sends the passage being spoken to Claude’s speech service.</span></p><ul id="lib"></ul></section>
-<section class="in sec"><h2><label for="paste">Paste text instead</label></h2><textarea id="paste" placeholder="Paste an article or chapter"></textarea><button id="usepaste">Read this</button></section>
-<footer class="in quiet">Opens PDF, EPUB, TXT, Markdown and HTML. Copy-protected books, Kindle files and scanned pages without a text layer can't be read. Keys: space plays, left and right move by sentence, up and down change speed, P opens the paragraph, F opens full screen, Escape closes it. <a href="slipstream/" style="color:inherit">Try Slipstream, the redesigned version</a>.</footer>
+<section id="hero"><canvas id="sea" aria-hidden="true"></canvas>
+<div class="bar"><span class="mark serif">Read</span><button class="pill ghost" id="add">Add books</button></div>
+<div id="now"><h1 id="nt"></h1><p id="np"></p><button class="pill" id="ng"></button></div></section>
+<section id="shelfw"><p id="msg" role="status" hidden></p>
+<div class="bar"><h2>Your shelf</h2><button class="text" id="edit">Edit</button></div>
+<ul id="shelf"></ul>
+<div id="more"><button class="text" id="bpaste">Paste text</button><button class="text" id="bwhy">The research</button></div>
+<p id="priv">Books, your place and your settings stay on this device. Nothing else is recorded.</p></section>
+<input type="file" id="file" multiple hidden accept=".pdf,.epub,.txt,.md,.html,.htm,.xhtml">
 </main>
-<script src="lib/pdf.min.js"></script>
-<script src="lib/jszip.min.js"></script>
-<script>
-{
-const $=i=>document.getElementById(i);
-const PDFW='lib/pdf.worker.min.js';
-const GUIDE=`This is a sample, so you can try the speed before you open a book. Look at the colored letter and keep your eyes still. The words come to you, one at a time, in the same place.
 
-Start at a pace that feels easy. Most adults read somewhere between two hundred and three hundred words a minute. When that is comfortable, push the slider up a little and see how much you still take in.
+<main id="read" hidden>
+<style>
+#read{position:fixed;inset:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#top{display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 6px) 14px 6px;transition:opacity .4s}
+#top button{display:grid;place-items:center;min-width:44px}#where{min-height:44px;text-align:center;font-size:15px;color:var(--dim);display:block!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
+#aa{font:500 20px Literata,serif}
+#view{position:relative;flex:1;overflow:hidden}
+#page{position:absolute;inset:0;overflow-y:auto;overflow-anchor:none;touch-action:pan-y;scrollbar-width:none;-webkit-mask:linear-gradient(#0000,#000 7%,#000 90%,#0000);mask:linear-gradient(#0000,#000 7%,#000 90%,#0000)}
+#page::-webkit-scrollbar{display:none}
+#text{position:relative;max-width:36em;margin:auto;padding:9vh 24px 60vh;font:400 var(--fs,21px)/1.62 Literata,Georgia,serif;hanging-punctuation:first}
+#text p{margin:0 0 1em;color:var(--dim);transition:color .3s}#text .h{font-size:1.22em;line-height:1.25;font-weight:600;margin:1.5em 0 .7em;color:var(--ink)}
+#text .s{transition:color .25s}#text .s.on{color:var(--ink)}
+.rest{color:var(--ink)}.rest #text p{color:var(--ink)}
+.skim #text .k{color:var(--off)}.skim #text .o{color:var(--ink)}
+#beam{position:absolute;left:0;top:0;border-radius:.3em;background:var(--glow);z-index:-1;transition:transform .13s cubic-bezier(.3,.7,.3,1),width .13s,opacity .3s}#beam.cut{transition:none}
+#text{z-index:0}
+#one{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;cursor:pointer}
+#word{position:relative;height:1.4em;line-height:1.4;font-family:Literata,Georgia,serif;font-weight:450;white-space:pre}
+#word span{position:absolute;top:0}#wm{left:40%;transform:translateX(-50%);color:var(--blue);font-weight:650}
+.tick{position:absolute;left:40%;width:2px;margin-left:-1px;height:22px;background:var(--blue);border-radius:2px}
+.blank #word{visibility:hidden}
+#sent{position:absolute;left:24px;right:24px;bottom:12px;max-height:38%;overflow:hidden;margin:auto;max-width:34em;font:400 18px/1.55 Literata,serif;color:var(--dim);text-align:left}
+#sent b{color:var(--blue);font-weight:600}
+#slow{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--blue);color:light-dark(#fff,#00102e);font-weight:600;border-radius:99px;padding:6px 16px;opacity:0;transition:opacity .15s;pointer-events:none}
+.easing #slow{opacity:1}
+#dock{padding:4px 18px calc(env(safe-area-inset-bottom) + 14px);transition:opacity .4s;width:100%;max-width:720px;margin:auto}
+#stream{display:block;width:100%;height:58px;touch-action:none;cursor:pointer}
+#nums{display:flex;justify-content:space-between;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums;margin:0 2px 10px}
+#ctl{display:grid;grid-template-columns:1fr 68px 1fr;align-items:center;gap:10px}
+#ctl .side{display:flex;align-items:center;gap:2px}#ctl .side:last-child{justify-content:flex-end}
+#ctl .side button{display:grid;place-items:center;width:44px}
+#go{width:68px;height:68px;border-radius:50%;background:var(--blue);color:light-dark(#fff,#00102e);display:grid;place-items:center}
+#rate{width:auto!important;min-width:60px;line-height:1.1;font-weight:600;font-size:22px;font-variant-numeric:tabular-nums}#rate small{display:block;font-size:13px;font-weight:500;color:var(--dim)}
+#modes{display:grid;grid-template-columns:repeat(3,1fr);background:var(--line);border-radius:99px;padding:4px;margin-top:14px}
+#modes button{border-radius:99px;font-weight:600;min-height:44px;color:var(--dim)}#modes [aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 4px #0003}
+.run #top{opacity:.18}.run #dock{opacity:.3}
+@media(hover:hover){.run #top:hover,.run #dock:hover{opacity:1}}.run #dock:has(:focus-visible){opacity:1}
+@media(max-height:520px){#dock{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-items:center;max-width:none}#stream{height:40px}#nums{grid-column:1;margin:0}#ctl{grid-column:2;grid-row:1/3}#modes{grid-column:1/-1;margin-top:4px;display:none}#go{width:56px;height:56px}#ctl{grid-template-columns:1fr 56px 1fr}#text{padding-top:4vh}}
+</style>
+<div id="top"><button id="out" aria-label="Back to your shelf"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button id="where" aria-label="Contents"></button><button id="aa" aria-label="Reading settings">Aa</button></div>
+<div id="view"><div id="page"><div id="text"></div></div>
+<div id="one" hidden><span class="tick" style="top:calc(50% - 92px)"></span><div id="word" aria-hidden="true"><span id="wp"></span><span id="wm"></span><span id="wq"></span></div><span class="tick" style="top:calc(50% + 70px)"></span><p id="sent"></p></div><span id="slow">Slower</span></div>
+<div id="dock"><canvas id="stream" role="slider" tabindex="0" aria-label="Place in book" aria-valuemin="0" aria-valuemax="100"></canvas><div id="nums"><span id="pc"></span><span id="left"></span></div>
+<div id="ctl"><div class="side"><button id="back" aria-label="Back a sentence"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6"/></svg></button><button id="fwd" aria-label="Skip a sentence"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6"/></svg></button></div>
+<button id="go" aria-label="Play"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path id="gi" d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.9-6.8a.8.8 0 0 0 0-1.4L9.2 4.5a.8.8 0 0 0-1.2.7z"/></svg></button>
+<div class="side"><button id="dn" aria-label="Slower"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button><button id="rate" aria-label="Speed"></button><button id="up" aria-label="Faster"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button></div></div>
+<div id="modes" role="group" aria-label="Way of reading"><button data-m="skim">Skim</button><button data-m="flow">Flow</button><button data-m="focus">Focus</button></div></div>
+</main>
 
-Pausing shows the whole passage below, with your word marked. If you lose the thread, go back a sentence. Tables, equations and figures do not suit this way of reading, so pause and look at the page itself when you reach one.
+<style>
+dialog{width:min(560px,100%);max-width:100%;max-height:84dvh;margin:auto auto 0;border:0;border-radius:24px 24px 0 0;background:var(--sheet);color:var(--ink);padding:24px 22px calc(env(safe-area-inset-bottom) + 22px);overflow-y:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#00040fb0}
+dialog[open]{animation:up .28s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{transform:translateY(40px);opacity:0}}
+dialog h2{font-size:26px;margin-bottom:14px}
+@media(min-width:700px){dialog{margin:auto;border-radius:24px}}
+.set{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:56px;border-top:1px solid var(--line)}
+.set input[type=range]{width:52%;accent-color:var(--blue);height:44px;margin:0}.set input[type=checkbox]{width:24px;height:24px;accent-color:var(--blue)}
+.set select,#pg{border:1px solid var(--line);border-radius:10px;background:none;min-height:44px;padding:6px 12px;font-size:16px}.set option{color:#000;background:#fff}#pg{width:96px}
+#toc{list-style:none;margin:0;padding:0}#toc button{width:100%;text-align:left;padding:12px 0;border-top:1px solid var(--line);font:400 17px/1.35 Literata,serif}#toc .cur{color:var(--blue);font-weight:600}
+#sv{font:500 72px/1 Literata,serif;font-variant-numeric:tabular-nums}#sr{width:100%;height:48px;accent-color:var(--blue);margin:8px 0 0}
+#scale{position:relative;height:26px;font-size:14px;color:var(--dim)}#scale span{position:absolute;white-space:nowrap}
+.close{width:100%;background:var(--blue);color:light-dark(#fff,#00102e);margin-top:20px}
+#paste{width:100%;min-height:170px;border:1px solid var(--line);border-radius:14px;background:none;padding:14px;font-size:16px}
+#why h3{font-size:20px;margin:22px 0 4px}#why p{margin:0;line-height:1.55}#why a{color:var(--blue)}
+</style>
+<dialog id="dset" aria-labelledby="h1a"><h2 id="h1a">Reading settings</h2>
+<label class="set">Text size <input type="range" id="size" min="16" max="34" step="1"></label>
+<label class="set">Look <select id="theme"><option value="auto">Match phone</option><option value="light">White</option><option value="dark">Black</option></select></label>
+<label class="set">Pause between sentences <input type="checkbox" id="breath"></label>
+<label class="set">Skip citations <input type="checkbox" id="cite"></label>
+<p style="color:var(--dim);margin:14px 0 0">While it plays, tap to pause. Press and hold to slow down for a hard part. In Skim and Flow, tap any word to read from there.</p>
+<button class="pill close">Done</button></dialog>
+<dialog id="dtoc" aria-labelledby="h2a"><h2 id="h2a">Contents</h2><label class="set" id="pgl">Go to page <input id="pg" type="number" min="1" inputmode="numeric"></label><ol id="toc"></ol><button class="pill close">Done</button></dialog>
+<dialog id="dspd" aria-labelledby="h3a"><h2 id="h3a">Speed</h2><div id="sv"></div><input type="range" id="sr" min="100" max="900" step="25" aria-label="Words a minute"><div id="scale"><span style="left:0">100</span><span style="left:31.25%;transform:translateX(-50%);color:var(--blue);font-weight:600">350</span><span style="right:0">900</span></div>
+<p id="sn"></p><button class="pill close">Done</button></dialog>
+<dialog id="dpaste" aria-labelledby="h4a"><h2 id="h4a"><label for="paste">Paste text</label></h2><textarea id="paste"></textarea><button class="pill close" id="usep">Read this</button></dialog>
+<dialog id="why" aria-labelledby="h5a"><h2 id="h5a">What the research says</h2>
+<p>There is no trick that triples reading speed with full understanding. Trained speed readers turn out to be mostly skilled skimmers (<a href="https://journals.sagepub.com/doi/full/10.1177/1529100615623267">Rayner and colleagues, 2016</a>). So this app helps you choose: skim what you can, read what matters.</p>
+<h3>Skim</h3><p>With time for only half a text, people who skimmed all of it remembered the main ideas better than people who read half straight through. Reading part of every paragraph did about as well as skimming. Neither helped with details (<a href="https://purehost.bath.ac.uk/ws/files/354192/Duggan_Payne_JEPA_2009.pdf">Duggan and Payne, 2009</a>). Skim plays the opening of each paragraph and leaves the rest in view.</p>
+<h3>Flow</h3><p>When readers couldn’t look back, comprehension fell from about 75% to 50% (Schotter, Tran and Rayner, 2014, in the review above). Flow keeps the whole page in view while a light sets the pace, so you can always glance back.</p>
+<h3>Focus</h3><p>One word at a time. In a study of 209 people, understanding matched normal reading up to 350 words a minute and dropped at 400 and 450 (<a href="https://research.uniroma1.it/en/node/42288">Di Nocera and colleagues, 2018</a>). Short pauses between sentences help it (<a href="https://link.springer.com/article/10.3758/BF03196973">Masson, 1983</a>).</p>
+<h3>Not proven</h3><p>The moving light itself, holding to slow down, and extra time for hyphenated words are design choices. A small study found a moving guide and one-word reading gave similar comprehension (<a href="https://kaikunze.de/papers/pdf/dingler2015assessment.pdf">Dingler and colleagues, 2015</a>).</p>
+<button class="pill close">Done</button></dialog>
 
-Now open a book of your own. A long PDF starts playing after its first pages, while the rest loads behind it.`;
-
-/* storage: IndexedDB, with an in-memory fallback */
-const mem={meta:new Map,text:new Map};let dbp;
-const db=()=>dbp??=new Promise(r=>{try{const q=indexedDB.open('oneword',1);q.onupgradeneeded=()=>{q.result.createObjectStore('meta',{keyPath:'id'});q.result.createObjectStore('text',{keyPath:'id'})};q.onsuccess=()=>r(q.result);q.onerror=q.onblocked=()=>r(null)}catch{r(null)}});
-async function tx(store,mode,fn){const d=await db();if(!d)return;return new Promise((r,j)=>{const t=d.transaction(store,mode),q=fn(t.objectStore(store));t.oncomplete=()=>r(q.result);t.onerror=t.onabort=()=>j(t.error)})}
-async function put(s,v){mem[s].set(v.id,v);try{await tx(s,'readwrite',o=>o.put(v));if(await db())mem.text.delete(v.id)}catch{say('This browser had no room to keep the book. It stays readable until you close the page.')}}
-async function get(s,id){return mem[s].get(id)??await tx(s,'readonly',o=>o.get(id)).catch(()=>null)}
-async function all(){const m=new Map((await tx('meta','readonly',o=>o.getAll()).catch(()=>[])??[]).map(x=>[x.id,x]));for(const[k,v]of mem.meta)m.set(k,v);return[...m.values()].sort((a,b)=>b.at-a.at)}
-async function del(id){mem.meta.delete(id);mem.text.delete(id);for(const s of['meta','text'])await tx(s,'readwrite',o=>o.delete(id)).catch(()=>{})}
-const ls={get(k){try{return localStorage.getItem(k)}catch{}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
-
-/* book model: W words, P indexes that begin a paragraph */
-const make=(id,name)=>({id,name,W:[],P:new Set,pages:[],chapters:[],pos:0,done:false,avg:1});
-const clean=s=>s.replace(/[\ufb00-\ufb06]/g,c=>c.normalize('NFKC')).replace(/[\u00ad\u200b\ufeff\u0000]/g,'');
-function add(b,line,brk){
-  const w=clean(line).split(/\s+/).filter(Boolean);if(!w.length)return;
-  const last=b.W.length-1;
-  if(!brk&&last>=0&&/[a-z]-$/.test(b.W[last])&&/^[a-z]/.test(w[0]))b.W[last]=b.W[last].slice(0,-1)+w.shift();
-  if(brk||last<0)b.P.add(b.W.length);
-  for(const x of w)b.W.push(x);
-}
-const addText=(b,t)=>{for(const p of t.split(/\n+/))add(b,p,true)};
-function pack(b){let s=[],q=[];b.W.forEach((w,i)=>{if(i&&b.P.has(i)){s.push(q.join(' '));q=[]}q.push(w)});s.push(q.join(' '));return s.join('\n')}
-function unpack(b,t){for(const p of t.split('\n')){b.P.add(b.W.length);for(const w of p.split(' '))if(w)b.W.push(w)}}
-/* a hyphenated or dash-joined word is really two words, so it gets twice the time */
-const joined=w=>/[\p{L}\p{N}][-\u2010\u2011\u2013\u2014][\p{L}\p{N}]/u.test(w)?2:1;
-const weight=(b,i)=>{const w=b.W[i];let k=joined(w);if(k===1&&w.length>8)k=1.3;if(/[.!?]["'”’)\]]*$/.test(w))k+=1.2;else if(/[,;:—–]["'”’)]*$/.test(w))k+=.5;if(b.P.has(i+1))k+=.6;return k};
-function average(b){const n=b.W.length,st=Math.max(1,n/8000|0);let s=0,c=0;for(let i=0;i<n;i+=st){s+=weight(b,i);c++}b.avg=c?s/c:1}
-const meta=b=>({id:b.id,name:b.name,n:b.W.length,pos:b.pos,pages:b.pages,chapters:b.chapters,at:Date.now(),pat:places.get(pkey(b.id))?.at||0});
-
-/* places: where you are in each book, kept apart from the book itself.
-   Saved at once in localStorage and, where the page can, privately in the reader's Claude account.
-   A file is known by its size, so a renamed copy still finds its place. */
-const places=new Map(Object.entries((()=>{try{return JSON.parse(ls.get('ow-places'))||{}}catch{return{}}})()));
-const pkey=id=>/^(sample$|paste\|)/.test(id)?id:'f'+id.slice(id.lastIndexOf('|')+1);
-const isFile=k=>/^f\d+$/.test(k);
-let C=null,pushed=0;const inflight=new Set,dirty=new Set;
-const keep=()=>ls.set('ow-places',JSON.stringify(Object.fromEntries(places)));
-function note(b,force){
-  if(!b||b.want!=null||!b.W.length||deleted.has(b.id)||(!force&&b.pos===b.saw))return;
-  const k=pkey(b.id),o=places.get(k),moved=b.pos!==b.saw;b.saw=b.pos;
-  places.set(k,{pos:b.pos,n:b.done?b.W.length:o?.n||0,name:b.name,at:moved||!o?Date.now():o.at});keep();dirty.add(k);flushPlaces()}
-function flushPlaces(){
-  if(!C||(playing||lis)&&performance.now()-pushed<15000)return;pushed=performance.now();
-  for(const k of[...dirty]){if(inflight.has(k))continue;dirty.delete(k);const v=places.get(k);if(!isFile(k)||!v)continue;
-    inflight.add(k);C.doc(k).set({...v}).catch(e=>{if(/invalid_argument|not_granted|revoked|capability/.test(e?.code)){C=null;$('cloudnote').hidden=true}else dirty.add(k)}).finally(()=>{inflight.delete(k);if(dirty.has(k)&&C)setTimeout(flushPlaces,5000)})}}
-function aim(b){const p=places.get(pkey(b.id));if(p?.pos>0){if(b.done)b.pos=Math.min(p.pos,b.W.length-1);else if(b.W.length>p.pos)b.pos=p.pos;else b.want=p.pos}else if(!p)b.blind=true;b.saw=b.pos}
-let cloudDone;const cloudReady=new Promise(r=>cloudDone=r);
-async function wireCloud(){
-  const[d,u]=await Promise.all([claude.use('db'),claude.use('user')]),id=await u?.id();if(!d||!id)return cloudDone();
-  const col=d.collection('data/users/'+id);
-  col.onSnapshot(s=>{
-    for(const x of s.docs){const v=x.data(),k=x.id,o=places.get(k);
-      if(!isFile(k)||!Number.isFinite(v?.pos)||!Number.isFinite(v.at))continue;
-      const mine=cur&&pkey(cur.id)===k,lost=mine&&cur.blind&&!C&&v.pos>cur.pos;
-      if(o&&o.at>=v.at&&!lost)continue;
-      if(mine&&!lost&&(playing||lis||$('para').open))continue;
-      places.set(k,{pos:v.pos,n:+v.n||0,name:String(v.name||'Untitled'),at:v.at});dirty.delete(k);
-      if(mine){stop();places.set(k,{...places.get(k),pos:v.pos,at:v.at});cur.blind=false;cur.want=null;aim(cur);near=null;draw();if(lost)say('Found your saved place and went back to it.')}}
-    keep();
-    if(!s.metadata.fromCache&&!C){C=col;$('cloudnote').hidden=false;const have=new Map(s.docs.map(x=>[x.id,x.data().at]));for(const[k,v]of places)if(isFile(k)&&!(have.get(k)>=v.at))dirty.add(k);flushPlaces();cloudDone()}
-    if(!playing&&!lis)lib()},()=>{C=null;$('cloudnote').hidden=true;cloudDone()})}
-
-/* PDF: read in slices, page by page */
-function pageLines(items){
-  const rot=items.filter(i=>i.str?.trim()&&Math.abs(i.transform[1])>Math.abs(i.transform[0])).length,real=items.filter(i=>i.str?.trim()).length;
-  const L=[];let c=null;
-  for(const it of items){
-    if(it.str===undefined)continue;
-    const[a,bb,,,x,y]=it.transform,h=it.height||Math.hypot(a,bb)||10;
-    if(rot&&rot<real/2&&Math.abs(bb)>Math.abs(a))continue;
-    if(rot>=real/2&&real){if(!c)L.push(c={t:'',y:0,h:10,x0:0,x1:0});c.t+=it.str+(it.hasEOL?' ':'');continue}
-    if(it.str.trim()){
-      if(!c||Math.abs(y-c.y)>.5*Math.max(h,c.h)||x<c.x1-3*h){L.push(c={t:'',y,h,x0:x,x1:x})}
-      else if(x-c.x1>.15*h&&!/\s$/.test(c.t))c.t+=' ';
-      c.t+=it.str;c.x1=x+it.width;c.h=Math.max(c.h,h);
-    }else if(c&&it.str)c.t+=' ';
-    if(it.hasEOL)c=null;
-  }
-  return L.filter(l=>l.t.trim());
-}
-const key=t=>t.trim().toLowerCase().replace(/\d+/g,'#').replace(/\s+/g,' ');
-const bare=k=>/^[\W_]*(page )?(#|[ivxl]+)( of #)?[\W_]*$/.test(k);
-const edge=(L,i)=>i<2||i>=L.length-2;
-async function readPdf(b,file){
-  if(!window.pdfjsLib)throw Error('The PDF engine did not load. Check your connection and reload.');
-  pdfjsLib.GlobalWorkerOptions.workerSrc=PDFW;
-  const range=new pdfjsLib.PDFDataRangeTransport(file.size,new Uint8Array(await file.slice(0,65536).arrayBuffer()));
-  const task=pdfjsLib.getDocument({range,disableAutoFetch:true,disableStream:true,isEvalSupported:false,useSystemFonts:true,verbosity:0});
-  range.requestDataRange=(s,e)=>file.slice(s,e).arrayBuffer().then(a=>range.onDataRange(s,new Uint8Array(a)),()=>task.destroy());
-  task.onPassword=()=>{task.destroy();b.locked=true};
-  let doc;try{doc=await task.promise}catch(e){throw Error(b.locked?'This PDF is password-protected. Save an unlocked copy and open that.':'This PDF could not be read. It may be damaged.')}
-  const n=doc.numPages,seen=new Map;let buf=[],bad=0;
-  const flush=()=>{
-    for(const{L}of buf)new Set(L.filter((_,i)=>edge(L,i)).map(l=>key(l.t))).forEach(k=>seen.set(k,(seen.get(k)||0)+1));
-    for(const{L:raw}of buf){
-      b.pages.push(b.W.length);
-      const L=raw.filter((l,i)=>{const k=key(l.t);return!(edge(raw,i)&&(bare(k)||seen.get(k)>=3))});
-      const wide=Math.max(0,...L.map(l=>l.x1-l.x0));let p=null;
-      for(const l of L){
-        const end=b.W[b.W.length-1]||'',stop=/[.!?:]["'”’)\]]*$/.test(end);let brk=false;
-        if(p){const g=p.y-l.y;brk=g>1.9*Math.max(p.h,l.h)||Math.abs(l.h-p.h)>.2*p.h&&g>0&&Math.abs(l.h-p.h)>1.5||stop&&(p.x1-p.x0<.85*wide||l.x0-p.x0>.8*l.h&&g>0)}
-        else brk=stop;
-        add(b,l.t,brk);p=l;
-      }
-    }
-    buf=[];average(b);grew(b);
-  };
-  for(let i=1;i<=n;i++){
-    try{const pg=await doc.getPage(i),tc=await pg.getTextContent();buf.push({L:pageLines(tc.items)});pg.cleanup()}catch{buf.push({L:[]});bad++}
-    if(buf.length>=(i<=10?10:25)||i===n){b.prog=`Loading page ${i.toLocaleString()} of ${n.toLocaleString()}`;flush();if(i%200===0)await doc.cleanup().catch(()=>{})}
-  }
-  try{
-    const o=await doc.getOutline()||[];
-    const walk=async(a,d)=>{for(const x of a){let t=x.dest;if(typeof t==='string')t=await doc.getDestination(t);if(t?.[0]!=null){const pi=typeof t[0]==='number'?t[0]:await doc.getPageIndex(t[0]).catch(()=>-1);if(pi>=0&&b.chapters.length<600)b.chapters.push({t:'\u2003'.repeat(d)+x.title,i:b.pages[pi]??0})}if(d<1&&x.items)await walk(x.items,d+1)}};
-    await walk(o,0);
-  }catch{}
-  await task.destroy();
-  if(b.W.length<n*8)b.warn=b.W.length<20?'scan':`Very little text was found in ${n} pages, so parts of this PDF are probably scanned images. Run it through OCR first to read those.`;
-  else if(bad)b.warn=`${bad} of ${n} pages could not be read and were skipped.`;
-}
-
-/* EPUB and HTML */
-const BLOCK=new Set('p div section article h1 h2 h3 h4 h5 h6 li blockquote tr dt dd figcaption pre aside header footer ul ol table hr br'.split(' '));
-function textOf(node){let s='';const go=n=>{if(n.nodeType===3){s+=n.data.replace(/\s+/g,' ');return}if(n.nodeType!==1&&n.nodeType!==9)return;const t=n.localName;if(/^(script|style|head|nav|svg|math)$/.test(t))return;const k=BLOCK.has(t);if(k)s+='\n';for(const c of n.childNodes)go(c);if(k)s+='\n';else if(t==='td'||t==='th')s+=' '};go(node);return s}
-const xml=(t,type)=>{const d=new DOMParser().parseFromString(t,type);return d.getElementsByTagName('parsererror').length?new DOMParser().parseFromString(t,'text/html'):d};
-const els=(d,n)=>[...d.getElementsByTagNameNS('*',n)];
-const res=(base,h)=>decodeURIComponent(new URL(h,'http://x/'+base).pathname.slice(1));
-async function readEpub(b,file){
-  if(!window.JSZip)throw Error('The EPUB engine did not load. Check your connection and reload.');
-  let z;try{z=await JSZip.loadAsync(file)}catch{throw Error('This EPUB could not be opened. It may be damaged.')}
-  const rd=async p=>(await(z.file(p)||z.file(encodeURI(p)))?.async('string'))??'';
-  const enc=await rd('META-INF/encryption.xml');
-  if(/\.x?html?["']/i.test(enc))throw Error('This EPUB is copy-protected (DRM), so its text cannot be read here.');
-  const opfp=els(xml(await rd('META-INF/container.xml'),'text/xml'),'rootfile')[0]?.getAttribute('full-path');
-  if(!opfp)throw Error('This file is not a valid EPUB.');
-  const opf=xml(await rd(opfp),'text/xml'),man={};
-  for(const i of els(opf,'item'))man[i.getAttribute('id')]={p:res(opfp,i.getAttribute('href')),m:i.getAttribute('media-type'),pr:i.getAttribute('properties')||''};
-  const ti=els(opf,'title')[0]?.textContent.trim();if(ti)b.name=ti;
-  const lab={},put1=(p,t)=>{if(p&&t&&!lab[p])lab[p]=t.trim().replace(/\s+/g,' ')};
-  for(const m of Object.values(man)){try{
-    if(m.pr.includes('nav'))for(const a of els(xml(await rd(m.p),'application/xhtml+xml'),'a'))a.getAttribute('href')&&put1(res(m.p,a.getAttribute('href')),a.textContent);
-    else if(m.m==='application/x-dtbncx+xml')for(const a of els(xml(await rd(m.p),'text/xml'),'navPoint'))put1(res(m.p,els(a,'content')[0].getAttribute('src')),els(a,'text')[0].textContent);
-  }catch{}}
-  const sp=els(opf,'itemref');let k=0;
-  for(const r of sp){
-    const m=man[r.getAttribute('idref')];k++;if(!m||m.pr.includes('nav'))continue;
-    const d=xml(await rd(m.p),'application/xhtml+xml'),at=b.W.length;
-    addText(b,textOf(d.body||els(d,'body')[0]||d));
-    if(b.W.length>at){const h=lab[m.p]||(els(d,'h1')[0]||els(d,'h2')[0])?.textContent.trim().replace(/\s+/g,' ');if(h)b.chapters.push({t:h.slice(0,120),i:at})}
-    if(k%5===0||k===sp.length){b.prog=`Loading section ${k} of ${sp.length}`;average(b);grew(b);await new Promise(r=>setTimeout(r))}
-  }
-}
-
-/* opening */
-let cur=null,playing=false,due=0,climb=0,savedAt=0;const busy=new Map;
-function say(t){$('msg').textContent=t||'';$('msg').hidden=!t}
-async function openFile(f,quiet){
-  if(!quiet)stop();const ext=f.name.split('.').pop().toLowerCase(),id=f.name+'|'+f.size;if(!quiet)say('');
-  if(/^(mobi|azw\d?|kfx|prc)$/.test(ext))return say('Kindle files cannot be opened here. Convert a copy-protection-free book to EPUB first, for example with Calibre.');
-  if(busy.has(id))return quiet||show(busy.get(id));
-  if(await get('text',id)&&(quiet||await openSaved(id)))return;
-  if(window.claude&&!places.has(pkey(id)))await Promise.race([cloudReady,new Promise(r=>setTimeout(r,4000))]);
-  const b=make(id,f.name.replace(/\.[^.]+$/,''));b.prog='Opening';busy.set(id,b);aim(b);if(!quiet)ls.set('ow-open',id);if(!quiet)show(b);
-  try{
-    const sig=new TextDecoder('latin1').decode(await f.slice(0,1024).arrayBuffer());
-    if(sig.includes('%PDF-'))await readPdf(b,f);
-    else if(sig.startsWith('PK')&&(ext==='epub'||sig.includes('epub')))await readEpub(b,f);
-    else if(/^(txt|md|markdown|text|html?|xhtml)$/.test(ext)){const t=await f.text();addText(b,/html?$/.test(ext)?textOf(new DOMParser().parseFromString(t,'text/html').body):t.replace(/\r/g,'').replace(/([^\n])\n(?=[^\n])/g,'$1 '))}
-    else throw Error('That file type is not supported. Use PDF, EPUB, TXT, Markdown or HTML.');
-    if(!b.W.length||b.warn==='scan')throw Error('No text was found. If this is a scan, it is a set of pictures: run it through OCR first, then open it again.');
-    await finish(b);
-  }catch(e){b.fail=e.message;if(cur===b){const g=await openSaved('sample');if(!g)sample();say(b.fail)}else say(`${b.name}: ${b.fail}`)}
-  busy.delete(id);
-}
-async function openMany(fs){for(const[i,f]of[...fs].entries())await openFile(f,i>0)}
-async function finish(b){b.done=true;b.prog='';average(b);if(b.want!=null){b.pos=Math.min(b.want,b.W.length-1);b.want=null;b.saw=b.pos}note(b,true);navigator.storage?.persist?.().catch(()=>{});await put('text',{id:b.id,t:pack(b)});await put('meta',meta(b));grew(b);if(cur===b){nav();if(b.warn)say(b.warn);else if(b.id!=='sample'&&!await db())say('This browser won’t keep books between visits. Your place is saved, so open the same file again to carry on.');opened(b.id)}lib()}
-const opened=id=>{if(id!=='sample')ls.set('ow-open',id)};
-async function openSaved(id){
-  if(busy.has(id)){show(busy.get(id));return true}
-  const m=await get('meta',id),t=await get('text',id);if(!m||!t)return false;
-  const b=Object.assign(make(id,m.name),{pages:m.pages,chapters:m.chapters,pos:m.pos,done:true});unpack(b,t.t);average(b);seed(m);aim(b);show(b);opened(id);return true}
-function seed(m){const k=pkey(m.id),p=places.get(k),at=m.pat??m.at;if(!p||p.at<at)places.set(k,{pos:m.pos,n:m.n,name:m.name,at})}
-async function sample(){const b=make('sample','Sample: how this works');addText(b,GUIDE);show(b);await finish(b)}
-function show(b){if(cur&&cur!==b){stop();save()}cur=b;say('');nav();grew(b);draw()}
-function grew(b){if(b.want!=null&&b.W.length>b.want){b.pos=b.want;b.want=null;b.saw=b.pos;if(cur===b){near=null;say('')}}if(cur!==b)return;$('pos').max=Math.max(1,b.W.length-1);status();if(!playing&&!lis)draw()}
-function nav(){
-  const b=cur,c=$('chap');c.replaceChildren(...b.chapters.map(x=>new Option(x.t,x.i)));c.hidden=b.chapters.length<2;
-  $('pagel').hidden=b.pages.length<2;$('nav').hidden=c.hidden&&$('pagel').hidden}
-async function save(){const b=cur;savedAt=performance.now();note(b);if(!b?.done||!b.W.length||deleted.has(b.id))return;await put('meta',meta(b))}
-const deleted=new Set;
-async function lib(){
-  const L=await all(),got=new Set(L.map(m=>pkey(m.id)));
-  for(const[k,v]of places)if(isFile(k)&&!got.has(k))L.push({id:k,k,name:v.name,n:v.n,pos:v.pos,away:true});
-  $('lib').replaceChildren(...L.map(m=>{
-    const li=document.createElement('li'),t=document.createElement('button'),x=document.createElement('button'),n=document.createElement('b'),s=document.createElement('small');
-    t.className='t';n.textContent=m.name;const at=places.get(m.k||pkey(m.id))?.pos??m.pos,pc=Math.round(100*at/Math.max(1,m.n-1))+'% read';s.textContent=m.away?`${m.n?pc:'Place saved'}. Tap to open the file again and carry on.`:`${m.n.toLocaleString()} words, ${pc}`;t.append(n,s);
-    t.onclick=async()=>{if(m.away&&!busy.size)return $('file').click();await openSaved(m.id);scrollTo({top:0})};
-    x.textContent='Remove';x.setAttribute('aria-label','Remove '+m.name);
-    x.onclick=async()=>{if(x.textContent==='Remove'){x.textContent='Tap again';setTimeout(()=>x.textContent='Remove',3000);return}deleted.add(m.id);const k=m.k||pkey(m.id);places.delete(k);dirty.delete(k);keep();if(isFile(k))C?.doc(k).delete().catch(()=>{});await del(m.id);if(cur?.id===m.id){stop();cur=null;deleted.delete(m.id);await sample()}else lib();deleted.delete(m.id)};
-    li.append(t,x);return li}))}
-
-/* playback */
-const wpm=()=>+$('wpm').value,lastI=()=>Math.max(0,cur.W.length-1);
-const ends=i=>/[.!?]["'”’)\]]*$/.test(cur.W[i])||cur.P.has(i+1);
-function skipCite(i){
-  if(!$('cite').checked)return i;const W=cur.W;
-  while(i<W.length&&/^[(\[]/.test(W[i])){
-    let j=i,s='';for(;j<W.length&&j<i+60;j++){s+=(s?' ':'')+W[j];if(/[)\]][.,;:]*$/.test(W[j]))break}
-    if(/^\[\d+(\s?[,–-]\s?\d+)*\][.,;:]*$/.test(s)||/^\((19|20)\d\d[a-z]?\)[.,;:]*$/.test(s)||/^\((see |e\.g\.,? |cf\.? )?[A-Z][^()]*[^\d\s],\s(19|20)\d\d[a-z]?[^()]*\)[.,;:]*$/.test(s))i=j+1;else break}
-  return i}
-function chunkAt(i){let n=+$('chunk').value,k=1;while(k<n&&i+k<cur.W.length&&!ends(i+k-1))k++;return k}
-const orp=w=>{const m=w.match(/[\p{L}\p{N}]/u),s=m?m.index:0,l=w.slice(s).replace(/[^\p{L}\p{N}]+$/u,'').length;return s+Math.max(0,Math.min(5,Math.round(l*.42-.5)))};
-const isFull=()=>document.documentElement.classList.contains('full');
-let stageW=0;const sro=new ResizeObserver(()=>{stageW=$('stage').clientWidth;if(cur)paint(cur.pos)});sro.observe($('stage'));
-function paint(i){
-  const b=cur,W=b.W;let t='',o=0;
-  if(W.length){const k=chunkAt(i),m=k>1?(k-1)>>1:0;const a=W.slice(i,i+k);t=a.join(' ');o=a.slice(0,m).join(' ').length+(m?1:0)+orp(a[m])}
-  $('pre').textContent=t.slice(0,o);$('mid').textContent=t.slice(o,o+1);$('post').textContent=t.slice(o+1);
-  const r=t.length-o,big=isFull(),f=Math.min($('size').value*(big?1.5:1),big?stageW/6:1e3,stageW*.57/(.58*Math.max(r,1)),stageW*.37/(.58*Math.max(o+.5,1)));
-  $('word').style.fontSize=f+'px';const h=$('mid').offsetWidth/2;
-  $('pre').style.right=`calc(60% + ${h}px)`;$('post').style.left=`calc(40% + ${h}px)`}
-function status(){
-  const b=cur,n=b.W.length;peek();$('name').textContent=b.name;
-  const min=lis?(n-b.pos)*6.8*mspc/pace()/60000:(n-b.pos)*($('skim').checked?skimShare(b):1)/wpm(),h=min/60|0;
-  $('left').textContent=(b.want!=null?b.prog.replace('Loading','Finding your place,'):b.prog)||(min<1?'Under a minute left':h?`${h} h ${Math.round(min%60)} min left`:`${Math.round(min)} min left`);
-  $('pos').value=b.pos;$('fprog').firstChild.style.width=100*b.pos/Math.max(1,n-1)+'%';$('pct').textContent=Math.round(100*b.pos/Math.max(1,n-1))+'%';
-  const at=a=>{let l=0,r=a.length-1;while(l<r){const m=(l+r+1)>>1;(a[m].i??a[m])<=b.pos?l=m:r=m-1}return l};
-  if(b.pages.length>1){if(document.activeElement!==$('page'))$('page').value=at(b.pages)+1;$('pages').textContent='of '+b.pages.length.toLocaleString();$('pagel').hidden=$('nav').hidden=false}
-  if(b.chapters.length>1&&document.activeElement!==$('chap'))$('chap').selectedIndex=at(b.chapters)}
-function context(span){
-  const b=cur,s=Math.max(0,b.pos-70),e=Math.min(b.W.length,b.pos+150),k=span||chunkAt(b.pos),out=[];let p;
-  for(let i=s;i<e;i++){if(!p||b.P.has(i)){p=document.createElement('p');out.push(p)}
-    const w=document.createElement(i>=b.pos&&i<b.pos+k?'mark':'span');w.textContent=b.W[i];w.dataset.i=i;p.append(w,' ')}
-  $('ctx').replaceChildren(...out)}
-function draw(){if(!cur)return;cur.pos=Math.min(cur.pos,lastI());paint(cur.pos);status();context()}
-function frame(now){
-  if(!playing)return;
-  if(now>=due){
-    const b=cur;let i=playing==='first'?b.pos:b.pos+chunkAt(b.pos);playing=true;i=skipCite(i);i=skimNext(i);
-    if(i>=b.W.length){if(b.done){b.pos=lastI();stop();return}requestAnimationFrame(frame);due=now+100;return}
-    b.pos=i;paint(i);
-    const k=chunkAt(i);let w=0;for(let j=i;j<i+k;j++)w+=$('pause').checked?weight(b,j)/b.avg:joined(b.W[j]);
-    due=(now-due>200?now:due)+w*60000/wpm();
-    if(now-stat>250){status();stat=now}
-    if(now-savedAt>4000)save();
-    if($('ramp').checked&&now-climb>30000){climb=now;setW(wpm()+25)}
-  }
-  requestAnimationFrame(frame)}
-/* skim: play each paragraph's opening sentence, then go to the next paragraph */
-function skimNext(i){
-  const b=cur;if(!$('skim').checked||i<1||b.P.has(i)||!isStop(b.W[i-1]))return i;
-  let s=i;while(s>0&&!b.P.has(s)&&i-s<6)s--;if(i-s<6)return i;
-  while(i<b.W.length&&!b.P.has(i))i++;return i}
-const isStop=w=>/[.!?]["'”’)\]]*$/.test(w)&&!/^["'“‘(\[]*(?:[A-Z]|e\.g|i\.e|etc|vs|Dr|Mr|Mrs|Ms|Prof|Fig|al|cf|pp|p|vol|no)\.$/i.test(w);
-function skimShare(b){
-  if(b.share&&b.shareN===b.W.length)return b.share;let n=0,on=true,from=0;
-  for(let i=0;i<b.W.length;i++){if(b.P.has(i)){on=true;from=i}if(on)n++;if(on&&i+1-from>=6&&isStop(b.W[i]))on=false}
-  b.shareN=b.W.length;return b.share=n/Math.max(1,b.W.length)}
-let stat=0;
-
-/* read aloud: the voice sets the pace and the words follow it */
-let T=null,lis=null,sid=0,mspc=66,rt=0;
-const pace=()=>+$('pace').value;
-function mkLine(){
-  const b=lis.b,W=b.W;let i=skipCite(lis.next);if(i>=W.length)return null;
-  const l={n:lis.n++,idx:[],cum:[],tot:0,par:b.P.has(i)},t=[];let len=0;
-  while(i<W.length){
-    const w=W[i];l.idx.push(i);l.cum.push(l.tot);t.push(w);len+=w.length+1;
-    l.tot+=w.length+1+(/[.!?]["'”’)\]]*$/.test(w)?7:/[,;:]$/.test(w)?3:0);
-    const end=ends(i);i=skipCite(i+1);
-    if(b.P.has(l.idx.at(-1)+1)||end&&len>70||len>450)break;
-  }
-  lis.next=i;l.text=t.join(' ').slice(0,1990);
-  if(!/[\p{L}\p{N}]/u.test(l.text)){lis.n--;return mkLine()}
-  l.id=lis.id+'-'+l.n;lis.q.set(l.id,l);return l}
-function feed(first){
-  const s=lis,L=[];for(let k=first?3:2;k--;){const l=mkLine();if(!l)break;L.push(l)}
-  if(!L.length)return first&&unlisten();
-  const v=$('voice').value,o={rate:pace()};if(v)o.voice=v;
-  T[first?'speak':'add'](L.map(l=>({text:l.text,id:l.id,gapBeforeMs:l.par?350:0})),o).catch(e=>voiceFail(e,s))}
-function listen(){
-  if(lis)return unlisten();
-  if(!T)return say('Claude’s voice isn’t available in this view. Try the reader in Chrome or the Claude desktop app. Silent reading works everywhere.');
-  if(!cur?.W.length||waiting())return;stop();say('');if(cur.done&&cur.pos>=lastI())cur.pos=0;begin()}
-function begin(){lis={id:++sid,b:cur,n:0,q:new Map,next:cur.pos,line:null,ms:0};$('listen').textContent='Stop reading aloud';ui();$('hint').textContent='Tap any word to listen from there.';feed(true)}
-function unlisten(quiet){if(!lis)return;lis=null;ui();clearTimeout(rt);if(!quiet)T.stop().catch(()=>{});$('listen').textContent='Read aloud';$('hint').textContent='Tap any word to start from there.';draw();save().then(lib)}
-function relisten(){if(!lis)return;lis.hold=true;clearTimeout(rt);rt=setTimeout(()=>{if(lis)begin()},400)}
-function voiceFail(e,s){
-  if(lis!==s)return;const m=e?.retryAfterMs?`in about ${Math.max(1,Math.ceil(e.retryAfterMs/60000))} min`:'later';
-  const t={rate_limited:`Claude’s voice has reached its limit for now. Try again ${m}, or keep reading silently.`,not_granted:'Reading aloud is turned off for this page. You can turn it on in the page’s Permissions menu.',busy:'The microphone is in use. Try again when it’s free.',stopped:''}[e?.code]??'The voice stopped working. Try again in a moment.';
-  unlisten(true);if(t)say(t)}
-function wireVoice(t){
-  T=t;t.setRate?.(pace());
-  t.onSound?.(e=>{if(lis&&e.drawn&&!e.on)say('Tap the sound button on the screen to hear the voice.');else if(e.on&&/sound button/.test($('msg').textContent))say('')});
-  t.onLine(({id})=>{
-    const s=lis,l=s?.q.get(id);if(!l||s.hold)return;
-    if(s.line&&s.ms>800)mspc=Math.min(120,Math.max(35,.6*mspc+.4*s.ms*pace()/s.line.tot));
-    s.q.delete(s.line?.id);s.line=l;s.ms=0;s.at=0;s.b.pos=l.idx[0];paint(l.idx[0]);status();context(l.idx.at(-1)-l.idx[0]+1);
-    if(performance.now()-savedAt>4000)save();
-    if(s.n-l.n<=2)feed(false)});
-  t.onPosition(({ms,id})=>{
-    const s=lis,l=s?.line;if(!l||s.hold||l.id!==id)return;s.ms=ms;const x=ms*pace()/mspc;let j=s.at;while(j+1<l.idx.length&&l.cum[j+1]<=x)j++;
-    if(j!==s.at){s.at=j;s.b.pos=l.idx[j];paint(l.idx[j]);status()}});
-  t.onState(({state,reason})=>{if(state==='idle'&&lis&&!lis.hold&&reason!=='replaced'&&!/^(rate_limited|not_granted|upstream_error|unavailable)$/.test(reason)){if(reason==='completed'&&lis.b.done&&lis.next>=lis.b.W.length)lis.b.pos=lastI();unlisten(true)}})}
-const waiting=()=>cur?.want!=null&&(say('Your place is still loading. It will jump there in a moment.'),true);
-function start(lead=0){if(waiting())return;if(playing||!cur?.W.length)return;if(cur.done&&cur.pos>=lastI())cur.pos=0;playing='first';climb=performance.now();due=climb+lead;$('play').textContent='Pause';ui();$('ctx').style.visibility='hidden';$('hint').textContent='Pause to see where you are.';requestAnimationFrame(frame)}
-function stop(){unlisten();if(!playing)return;playing=false;$('play').textContent='Play';ui();$('ctx').style.visibility='';$('hint').textContent='Tap any word to start from there.';draw();save().then(lib)}
-/* the paragraph window */
-let near=null,view=null,was='';
-function paraAt(i){
-  const b=cur,n=b.W.length;let s=i,e=i+1;
-  while(s>0&&!b.P.has(s)&&i-s<400)s--;if(s>0&&!b.P.has(s))while(s<i&&!ends(s-1))s++;
-  while(e<n&&!b.P.has(e)&&e-i<400)e++;if(e<n&&!b.P.has(e))while(e>i+1&&!ends(e-1))e--;
-  return{b,s,e,n}}
-function peek(){
-  const b=cur,i=b.pos;if(near&&near.b===b&&i>=near.s&&i<near.e&&(b.done&&near.n===b.W.length||near.e<near.n))return;
-  $('peek').hidden=!b.W.length;if(!b.W.length)return;
-  near=paraAt(i);$('peek').firstChild.textContent=b.W.slice(near.s,Math.min(near.e,near.s+60)).join(' ')}
-function drawPara(v){
-  view=v;const b=cur,k=chunkAt(b.pos),out=[];
-  for(let i=v.s;i<v.e;i++){const w=document.createElement(i>=b.pos&&i<b.pos+k?'mark':'span');w.textContent=b.W[i];w.dataset.i=i;out.push(w,' ')}
-  $('ptext').replaceChildren(...out);$('ptext').scrollTop=0;$('ptext').querySelector('mark')?.scrollIntoView({block:'center'});
-  $('pprev').disabled=v.s<=0;$('pnext').disabled=v.e>=b.W.length}
-function openPara(){if(!cur?.W.length||waiting())return;was=lis?'voice':'';stop();$('para').showModal();drawPara(paraAt(cur.pos));$('ptext').focus({preventScroll:true})}
-function resume(i){$('para').close();if(i!=null)go(i);if(was==='voice')listen();else start(700)}
-function ui(){const on=!!(playing||lis);$('fplay').textContent=on?'Pause':'Play';$('reader').classList.toggle('go',on)}
-/* full screen: the reader covers the page; the browser's own full screen is added where it exists */
-function setFull(on){
-  if(on===isFull())return;document.documentElement.classList.toggle('full',on);
-  for(const e of[document.querySelector('header'),...document.querySelector('main').children])if(e.id!=='reader')e.inert=on;
-  if(on){try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch{}$('fplay').focus({preventScroll:true})}
-  else{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});$('full').focus({preventScroll:true})}
-  if(cur)paint(cur.pos)}
-const toggle=()=>{playing||lis?stop():start()};
-function go(i){if(!cur)return;if(cur.want!=null){cur.want=null;say('')}cur.pos=Math.max(0,Math.min(i,lastI()));if(lis){paint(cur.pos);status();relisten();return}if(playing){playing='first';due=performance.now();paint(cur.pos);status();requestAnimationFrame(()=>{})}else{draw();save()}}
-function sent(d){let i=cur.pos;if(d>0){while(i<lastI()&&!ends(i))i++;go(i+1)}else{i-=3;while(i>0&&!ends(i-1))i--;go(i)}}
-function setW(v){$('wpm').value=v;const o=$('wpmo');o.textContent=wpm();const s=document.createElement('small');s.textContent='words a minute';o.append(s);$('fw').textContent=wpm()+' wpm';for(const b of $('presets').children)b.classList.toggle('on',+b.textContent===wpm());if(cur&&!playing)status();prefs()}
-const PF=['wpm','chunk','size','pause','ramp','cite','voice','pace','tint','skim'];
-function prefs(){ls.set('ow-prefs',JSON.stringify(PF.map(i=>$(i).type==='checkbox'?$(i).checked:$(i).value)))}
-
-/* clear what the removed experimental version left on this device */
-for(const k of['lab-log','lab-prefs'])try{localStorage.removeItem(k)}catch{}
-
-/* events */
-$('presets').innerHTML=[200,300,450,600,900].map(v=>`<button>${v}</button>`).join('');
-$('presets').onclick=e=>{if(e.target.matches('button'))setW(+e.target.textContent)};
-$('file').onchange=e=>{const f=[...e.target.files];e.target.value='';openMany(f)};
-$('stage').onclick=$('play').onclick=toggle;$('back').onclick=()=>sent(-1);$('fwd').onclick=()=>sent(1);
-$('pos').oninput=e=>go(+e.target.value);$('wpm').oninput=()=>setW(wpm());
-$('chap').onchange=e=>{go(+e.target.value);e.target.blur()};
-$('page').onchange=e=>{const n=Math.max(1,Math.min(+e.target.value||1,cur.pages.length));e.target.blur();go(cur.pages[n-1])};
-for(const i of['chunk','size','pause','ramp','cite','skim'])$(i).oninput=()=>{prefs();climb=performance.now();if(!playing&&!lis)draw()};
-$('listen').onclick=listen;
-$('peek').onclick=openPara;$('pclose').onclick=()=>$('para').close();$('pgo').onclick=()=>resume();
-$('pprev').onclick=()=>drawPara(paraAt(view.s-1));$('pnext').onclick=()=>drawPara(paraAt(view.e));
-$('ptext').onclick=e=>{if(e.target.dataset.i)resume(+e.target.dataset.i)};
-$('para').onclick=e=>{if(e.target===$('para'))$('para').close()};
-const tint=()=>{$('reader').dataset.f=$('tint').value};$('tint').onchange=()=>{tint();prefs()};
-$('full').onclick=()=>setFull(true);$('fexit').onclick=()=>setFull(false);$('fplay').onclick=toggle;$('fback').onclick=()=>sent(-1);$('ffwd').onclick=()=>sent(1);
-$('slow').onclick=()=>setW(wpm()-25);$('fast').onclick=()=>setW(wpm()+25);
-document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)setFull(false)});
-$('voice').onchange=()=>{prefs();relisten()};$('pace').onchange=()=>{prefs();T?.setRate?.(pace())};
-$('ctx').onclick=e=>{if(e.target.dataset.i){go(+e.target.dataset.i);if(!lis)scrollTo({top:0})}};
-$('usepaste').onclick=async()=>{const t=$('paste').value.trim();if(!t)return;const b=make('paste|'+Date.now(),t.slice(0,50).replace(/\s+/g,' '));addText(b,t);show(b);$('paste').value='';scrollTo({top:0});await finish(b)};
-addEventListener('keydown',e=>{if($('para').open)return;
-  if(e.key==='Escape'&&isFull()){e.preventDefault();return setFull(false)}
-  if(e.target.matches('textarea,select,input[type=number],input[type=range]')||e.key===' '&&e.target.matches('button')||e.ctrlKey||e.metaKey||!cur)return;
-  const k={' ':toggle,ArrowLeft:()=>sent(-1),ArrowRight:()=>sent(1),ArrowUp:()=>setW(wpm()+25),ArrowDown:()=>setW(wpm()-25),f:()=>setFull(!isFull()),p:openPara}[e.key];if(k&&!(e.target.type==='checkbox'&&e.key===' ')){e.preventDefault();k()}});
-addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();openMany([...e.dataTransfer.files])});
-addEventListener('pagehide',()=>note(cur));
-addEventListener('visibilitychange',()=>{if(document.hidden){stop();save()}});
-try{JSON.parse(ls.get('ow-prefs'))?.forEach((v,i)=>{const e=$(PF[i]);e.type==='checkbox'?e.checked=v:e.value=v})}catch{}
-tint();setW(wpm());
-if(!window.claude)$('aloud').hidden=$('ttsnote').hidden=true;
-window.claude?.use?.('tts').then(t=>t&&wireVoice(t)).catch(()=>{});
-const hot=window.claude?.hot;hot?.snapshot(()=>({d:$('paste').value}));hot?.ready?.(d=>{if(d?.d)$('paste').value=d.d});
-if(window.claude?.use)wireCloud().catch(cloudDone);else cloudDone();
-(async()=>{
-  const id=ls.get('ow-open'),L=await all();L.forEach(seed);keep();if(cur)return;
-  if(!(id&&await openSaved(id))){
-    let ok=false;for(const m of L)if(m.id!=='sample'&&(ok=await openSaved(m.id)))break;
-    if(!ok&&!(await openSaved('sample')))await sample();
-    const p=id&&places.get(pkey(id));if(p&&isFile(pkey(id)))say(`“${p.name}” isn’t stored here yet. Open the file again and it will go to your place.`);
-  }
-  lib()})();
-}
-</script>
-<script>if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+<script src="lib/pdf.min.js"></script><script src="lib/jszip.min.js"></script><script src="engine.js"></script><script src="app.js"></script>
 </body></html>

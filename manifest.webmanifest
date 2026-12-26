@@ -1,13 +1,10 @@
 {
-  "name": "One word reader",
-  "short_name": "Reader",
-  "description": "Speed-read PDFs and EPUBs one word at a time",
-  "id": "./",
-  "start_url": "./",
-  "scope": "./",
+  "name": "Read",
+  "short_name": "Read",
+  "description": "Skim, flow or focus through your books",
+  "id": "./", "start_url": "./", "scope": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#4f9dff",
+  "background_color": "#1a5cff", "theme_color": "#1a5cff",
   "icons": [
     {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
     {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
