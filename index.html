@@ -108,6 +108,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--fink);backg
 <label>Focus letter <select id="tint"><option value="blue">Blue</option><option value="red">Red</option><option value="none">No color</option></select></label>
 <label>Size <input type="range" id="size" min="28" max="110" value="60"></label>
 <label><input type="checkbox" id="pause" checked> Linger on punctuation and long words</label>
+<label><input type="checkbox" id="skim"> Skim: only the start of each paragraph</label>
 <label><input type="checkbox" id="ramp"> Climb 25 wpm every 30 seconds</label>
 <label><input type="checkbox" id="cite"> Skip citations</label>
 </div></div></section>
@@ -127,7 +128,7 @@ footer{padding-block:28px 48px}
 </style>
 <section class="in sec"><h2>Your books</h2><p class="quiet">Books stay in this browser. Files are never uploaded.<span id="cloudnote" hidden> Your place and book titles are saved privately to your Claude account, so you can pick up again on another device.</span><span id="ttsnote"> Read aloud sends the passage being spoken to Claude’s speech service.</span></p><ul id="lib"></ul></section>
 <section class="in sec"><h2><label for="paste">Paste text instead</label></h2><textarea id="paste" placeholder="Paste an article or chapter"></textarea><button id="usepaste">Read this</button></section>
-<footer class="in quiet">Opens PDF, EPUB, TXT, Markdown and HTML. Copy-protected books, Kindle files and scanned pages without a text layer can't be read. Keys: space plays, left and right move by sentence, up and down change speed, P opens the paragraph, F opens full screen, Escape closes it. <a href="lab/" style="color:inherit">Try the experimental version</a>.</footer>
+<footer class="in quiet">Opens PDF, EPUB, TXT, Markdown and HTML. Copy-protected books, Kindle files and scanned pages without a text layer can't be read. Keys: space plays, left and right move by sentence, up and down change speed, P opens the paragraph, F opens full screen, Escape closes it. <a href="slipstream/" style="color:inherit">Try Slipstream, the redesigned version</a>.</footer>
 </main>
 <script src="lib/pdf.min.js"></script>
 <script src="lib/jszip.min.js"></script>
@@ -166,7 +167,9 @@ function add(b,line,brk){
 const addText=(b,t)=>{for(const p of t.split(/\n+/))add(b,p,true)};
 function pack(b){let s=[],q=[];b.W.forEach((w,i)=>{if(i&&b.P.has(i)){s.push(q.join(' '));q=[]}q.push(w)});s.push(q.join(' '));return s.join('\n')}
 function unpack(b,t){for(const p of t.split('\n')){b.P.add(b.W.length);for(const w of p.split(' '))if(w)b.W.push(w)}}
-const weight=(b,i)=>{const w=b.W[i];let k=1;if(w.length>8)k+=.3;if(/[.!?]["'”’)\]]*$/.test(w))k+=1.2;else if(/[,;:—–]["'”’)]*$/.test(w))k+=.5;if(b.P.has(i+1))k+=.6;return k};
+/* a hyphenated or dash-joined word is really two words, so it gets twice the time */
+const joined=w=>/[\p{L}\p{N}][-\u2010\u2011\u2013\u2014][\p{L}\p{N}]/u.test(w)?2:1;
+const weight=(b,i)=>{const w=b.W[i];let k=joined(w);if(k===1&&w.length>8)k=1.3;if(/[.!?]["'”’)\]]*$/.test(w))k+=1.2;else if(/[,;:—–]["'”’)]*$/.test(w))k+=.5;if(b.P.has(i+1))k+=.6;return k};
 function average(b){const n=b.W.length,st=Math.max(1,n/8000|0);let s=0,c=0;for(let i=0;i<n;i+=st){s+=weight(b,i);c++}b.avg=c?s/c:1}
 const meta=b=>({id:b.id,name:b.name,n:b.W.length,pos:b.pos,pages:b.pages,chapters:b.chapters,at:Date.now(),pat:places.get(pkey(b.id))?.at||0});
 
@@ -364,7 +367,7 @@ function paint(i){
   $('pre').style.right=`calc(60% + ${h}px)`;$('post').style.left=`calc(40% + ${h}px)`}
 function status(){
   const b=cur,n=b.W.length;peek();$('name').textContent=b.name;
-  const min=lis?(n-b.pos)*6.8*mspc/pace()/60000:(n-b.pos)/wpm(),h=min/60|0;
+  const min=lis?(n-b.pos)*6.8*mspc/pace()/60000:(n-b.pos)*($('skim').checked?skimShare(b):1)/wpm(),h=min/60|0;
   $('left').textContent=(b.want!=null?b.prog.replace('Loading','Finding your place,'):b.prog)||(min<1?'Under a minute left':h?`${h} h ${Math.round(min%60)} min left`:`${Math.round(min)} min left`);
   $('pos').value=b.pos;$('fprog').firstChild.style.width=100*b.pos/Math.max(1,n-1)+'%';$('pct').textContent=Math.round(100*b.pos/Math.max(1,n-1))+'%';
   const at=a=>{let l=0,r=a.length-1;while(l<r){const m=(l+r+1)>>1;(a[m].i??a[m])<=b.pos?l=m:r=m-1}return l};
@@ -379,16 +382,26 @@ function draw(){if(!cur)return;cur.pos=Math.min(cur.pos,lastI());paint(cur.pos);
 function frame(now){
   if(!playing)return;
   if(now>=due){
-    const b=cur;let i=playing==='first'?b.pos:b.pos+chunkAt(b.pos);playing=true;i=skipCite(i);
+    const b=cur;let i=playing==='first'?b.pos:b.pos+chunkAt(b.pos);playing=true;i=skipCite(i);i=skimNext(i);
     if(i>=b.W.length){if(b.done){b.pos=lastI();stop();return}requestAnimationFrame(frame);due=now+100;return}
     b.pos=i;paint(i);
-    const k=chunkAt(i);let w=0;for(let j=i;j<i+k;j++)w+=$('pause').checked?weight(b,j)/b.avg:1;
+    const k=chunkAt(i);let w=0;for(let j=i;j<i+k;j++)w+=$('pause').checked?weight(b,j)/b.avg:joined(b.W[j]);
     due=(now-due>200?now:due)+w*60000/wpm();
     if(now-stat>250){status();stat=now}
     if(now-savedAt>4000)save();
     if($('ramp').checked&&now-climb>30000){climb=now;setW(wpm()+25)}
   }
   requestAnimationFrame(frame)}
+/* skim: play each paragraph's opening sentence, then go to the next paragraph */
+function skimNext(i){
+  const b=cur;if(!$('skim').checked||i<1||b.P.has(i)||!isStop(b.W[i-1]))return i;
+  let s=i;while(s>0&&!b.P.has(s)&&i-s<6)s--;if(i-s<6)return i;
+  while(i<b.W.length&&!b.P.has(i))i++;return i}
+const isStop=w=>/[.!?]["'”’)\]]*$/.test(w)&&!/^["'“‘(\[]*(?:[A-Z]|e\.g|i\.e|etc|vs|Dr|Mr|Mrs|Ms|Prof|Fig|al|cf|pp|p|vol|no)\.$/i.test(w);
+function skimShare(b){
+  if(b.share&&b.shareN===b.W.length)return b.share;let n=0,on=true,from=0;
+  for(let i=0;i<b.W.length;i++){if(b.P.has(i)){on=true;from=i}if(on)n++;if(on&&i+1-from>=6&&isStop(b.W[i]))on=false}
+  b.shareN=b.W.length;return b.share=n/Math.max(1,b.W.length)}
 let stat=0;
 
 /* read aloud: the voice sets the pace and the words follow it */
@@ -468,8 +481,11 @@ const toggle=()=>{playing||lis?stop():start()};
 function go(i){if(!cur)return;if(cur.want!=null){cur.want=null;say('')}cur.pos=Math.max(0,Math.min(i,lastI()));if(lis){paint(cur.pos);status();relisten();return}if(playing){playing='first';due=performance.now();paint(cur.pos);status();requestAnimationFrame(()=>{})}else{draw();save()}}
 function sent(d){let i=cur.pos;if(d>0){while(i<lastI()&&!ends(i))i++;go(i+1)}else{i-=3;while(i>0&&!ends(i-1))i--;go(i)}}
 function setW(v){$('wpm').value=v;const o=$('wpmo');o.textContent=wpm();const s=document.createElement('small');s.textContent='words a minute';o.append(s);$('fw').textContent=wpm()+' wpm';for(const b of $('presets').children)b.classList.toggle('on',+b.textContent===wpm());if(cur&&!playing)status();prefs()}
-const PF=['wpm','chunk','size','pause','ramp','cite','voice','pace','tint'];
+const PF=['wpm','chunk','size','pause','ramp','cite','voice','pace','tint','skim'];
 function prefs(){ls.set('ow-prefs',JSON.stringify(PF.map(i=>$(i).type==='checkbox'?$(i).checked:$(i).value)))}
+
+/* clear what the removed experimental version left on this device */
+for(const k of['lab-log','lab-prefs'])try{localStorage.removeItem(k)}catch{}
 
 /* events */
 $('presets').innerHTML=[200,300,450,600,900].map(v=>`<button>${v}</button>`).join('');
@@ -479,7 +495,7 @@ $('stage').onclick=$('play').onclick=toggle;$('back').onclick=()=>sent(-1);$('fw
 $('pos').oninput=e=>go(+e.target.value);$('wpm').oninput=()=>setW(wpm());
 $('chap').onchange=e=>{go(+e.target.value);e.target.blur()};
 $('page').onchange=e=>{const n=Math.max(1,Math.min(+e.target.value||1,cur.pages.length));e.target.blur();go(cur.pages[n-1])};
-for(const i of['chunk','size','pause','ramp','cite'])$(i).oninput=()=>{prefs();climb=performance.now();if(!playing&&!lis)draw()};
+for(const i of['chunk','size','pause','ramp','cite','skim'])$(i).oninput=()=>{prefs();climb=performance.now();if(!playing&&!lis)draw()};
 $('listen').onclick=listen;
 $('peek').onclick=openPara;$('pclose').onclick=()=>$('para').close();$('pgo').onclick=()=>resume();
 $('pprev').onclick=()=>drawPara(paraAt(view.s-1));$('pnext').onclick=()=>drawPara(paraAt(view.e));

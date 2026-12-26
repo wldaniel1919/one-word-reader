@@ -20,6 +20,8 @@ Speed-read your PDFs and EPUBs one word at a time. Nothing to install, no accoun
 - Goes full screen, on a phone or a computer
 - Starts large PDFs after the first pages, while the rest loads
 - Removes repeated headers and page numbers, and can skip citations such as (Smith, 2018) or [12]
+- Gives hyphenated words twice the time of single words
+- Can skim: just the start of each paragraph
 - Jumps by sentence, chapter or page, and remembers your place
 
 ## Put it on your phone
@@ -28,9 +30,15 @@ Speed-read your PDFs and EPUBs one word at a time. Nothing to install, no accoun
 2. Choose **Add to Home Screen** or **Install app** from the share or browser menu.
 3. Open it once from the new icon while you're online. After that it works without a connection.
 
-## Experimental version
+## Slipstream
 
-[Open the lab](https://wldaniel1919.github.io/one-word-reader/lab/). It gives longer words more time, puts a blank pause between sentences, and asks what you remember every 1,000 words. A blind test compares its timing with even timing, using your own ratings.
+[**Open Slipstream**](https://wldaniel1919.github.io/one-word-reader/slipstream/), a redesigned version with three ways to read:
+
+- **Skim** plays the opening of each paragraph and leaves the rest in view
+- **Flow** keeps the whole page in view while a light sets the pace
+- **Focus** shows one word at a time
+
+![Slipstream's shelf, Skim and Focus screens](slipstream/screenshot.png)
 
 ## Files it opens
 
@@ -38,7 +46,7 @@ PDF, EPUB, TXT, Markdown and HTML. It can't read copy-protected books, Kindle fi
 
 ## Privacy
 
-Books are opened and stored in your own browser. They are never uploaded.
+Books, your place and your settings are stored in your own browser. Nothing is uploaded, and nothing else is recorded.
 
 ## Keys
 
