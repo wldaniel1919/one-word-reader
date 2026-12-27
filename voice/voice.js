@@ -69,7 +69,7 @@ export class Voice{
   play(){this.unlock();this.run=true;clearInterval(this.iv);this.iv=setInterval(()=>this.fill(),50);this.fill();this.tick()}
   pause(){this.run=false;clearInterval(this.iv);cancelAnimationFrame(this.raf);this.ctx?.suspend().catch(()=>{})}
   /* slow down a little rather than stop if the device can't make speech this fast */
-  pace(){const a=this.ahead(),left=this.lines.at(-1)?.done;return this.speed&&!left&&a<7&&this.speed*.94<this.rate?Math.max(.85,this.speed*.94):this.rate}
+  pace(l){const target=l?.rate??this.rate,a=this.ahead(),left=this.lines.at(-1)?.done;return this.speed&&!left&&a<7&&this.speed*.92<target?Math.max(.55,this.speed*.92):target}
   take(n){const l=this.lines[this.at],o=new Float32Array(Math.min(n,l.n-this.off));let k=0,p=0;for(const c of l.pcm){if(k<o.length&&this.off+k<p+c.length){const s=this.off+k-p,m=Math.min(c.length-s,o.length-k);o.set(c.subarray(s,s+m),k);k+=m}p+=c.length}return o}
   fill(){
     const c=this.ctx;if(!this.run||!c||c.state!=='running')return;
@@ -80,7 +80,7 @@ export class Voice{
       this.next=c.currentTime+.08}
     if(this.wait){this.wait=false;this.on.wait?.(false)}this.fresh=false;
     while(this.next<c.currentTime+.55){
-      const l=this.lines[this.at];if(!l)break;const r=this.now=this.pace();let x,m;
+      const l=this.lines[this.at];if(!l)break;const r=this.now=this.pace(l);let x,m;
       if(this.off<l.n){x=this.take(Math.round(RATE*.16*r));m={l,a:this.off};this.off+=x.length;m.b=this.off}
       else if(l.done){x=new Float32Array(Math.round(RATE*Math.max(.09,l.gap)));m={l,a:l.n,b:l.n,over:true};this.at++;this.off=0}
       else break;
