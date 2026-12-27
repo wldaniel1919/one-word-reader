@@ -58,7 +58,7 @@ export class Voice{
         if(d.t==='pcm'){l.pcm.push(d.pcm);l.n+=d.pcm.length;for(let i=0;i+480<=d.pcm.length;i+=480){let e=0;for(let j=i;j<i+480;j++)e+=d.pcm[j]**2;l.env.push(Math.sqrt(e/480))}}
         if(d.t==='end'){l.done=true;if(d.error)l.error=true;if(d.took>.2){const g=d.sec/d.took;this.speed=this.speed?.7*this.speed+.3*g:g}this.on.made?.(l)}};
       w.postMessage({t:'load',cache:STORE,here:HERE,voice,urls:Object.fromEntries(Object.entries(BIG).map(([k,b])=>[k,HF+b[0]]))})})}
-  drop(){this.w?.terminate();this.w=null;this.loading=null}
+  drop(){this.w?.terminate();this.w=null;this.loading=null;this.ctx?.close().catch(()=>{});this.ctx=null}
   clear(){this.w?.postMessage({t:'clear'});for(const s of this.src){s.onended=null;try{s.stop()}catch{}}this.src.clear();this.lines=[];this.at=this.off=0;this.marks=[];this.st.reset();this.next=0;this.fresh=true}
   /* l: {id, text, gap: seconds of silence after} */
   add(l,voice){Object.assign(l,{pcm:[],env:[],n:0,done:false});this.lines.push(l);this.w.postMessage({t:'say',id:l.id,text:l.text,voice,first:this.lines.length===1})}
@@ -94,21 +94,39 @@ export class Voice{
     if(this.at>40){const k=this.lines.indexOf(m.l);if(k>20){this.lines.splice(0,k-5);this.at-=k-5}}}
 }
 
-/* the device's own voice: rougher, but instant */
+/* the device's own voice: rougher, but instant.
+   iPhones need care here: speech asked for right after a cancel is dropped without any event, a synthesizer can be left
+   paused, and Silent Mode mutes it unless the page is already playing media. */
+function hush(){ // half a second of silence, looped, as a WAV
+  const n=4000,b=new Uint8Array(44+n).fill(128),v=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
+  const a=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));a.loop=true;a.setAttribute('playsinline','');return a}
 export class Phone{
-  constructor(on){this.on=on;this.rate=1;this.q=[];this.run=false}
+  constructor(on){this.on=on;this.rate=1;this.q=[];this.run=false;this.k=0;this.cut=-1e4}
   static ok(){return'speechSynthesis'in window}
-  unlock(){}load(){return Promise.resolve()}
-  clear(){this.k=(this.k||0)+1;this.q=[];this.cur=null;speechSynthesis.cancel()}
+  /* must be called from a tap */
+  unlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+    if(navigator.maxTouchPoints>0){clearTimeout(this.off);this.bed??=hush();this.bed.play().catch(()=>{})}}
+  load(){return Promise.resolve()}
+  cancel(){const s=speechSynthesis;if(s.speaking||s.pending){s.cancel();this.cut=performance.now()}}
+  clear(){this.k++;clearTimeout(this.wd);clearTimeout(this.later);clearInterval(this.iv);this.q=[];this.cur=null;this.cancel()}
   add(l){l.done=true;this.q.push(l);if(this.run&&!this.cur)this.go()}
   ahead(){return this.q.length*8}waiting(){return this.q.length}
   play(){this.run=true;if(!this.cur)this.go()}
-  pause(){this.run=false;this.clear()}
-  go(){
-    const l=this.cur=this.q.shift();if(!l){if(this.on.more?.()===false)this.on.finished?.();return}
-    const k=this.k,u=new SpeechSynthesisUtterance(l.text);u.lang='en-US';u.rate=Math.max(.5,Math.min(3,this.rate));let real=false;const t0=performance.now(),est=l.text.length/15/u.rate*1000;
-    const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)),v=vs.find(v=>v.default)||vs.find(v=>/samantha|ava|zoe|aria|google us/i.test(v.name))||vs[0];if(v){u.voice=v;u.lang=v.lang}
-    const iv=setInterval(()=>{if(k!==this.k)return clearInterval(iv);if(!real)this.on.pos?.(l,Math.min(.98,(performance.now()-t0)/est),1)},120);
-    u.onboundary=e=>{if(k!==this.k||e.name&&e.name!=='word')return;real=true;this.on.pos?.(l,e.charIndex/l.text.length,1)};
-    const next=()=>{clearInterval(iv);if(k!==this.k)return;this.on.made?.(l);if(this.run)this.go()};u.onend=next;u.onerror=next;this.keep=u;speechSynthesis.speak(u)}
+  pause(){this.run=false;this.clear();clearTimeout(this.off);this.off=setTimeout(()=>this.bed?.pause(),600)}
+  drop(){this.pause()}
+  go(){const l=this.cur=this.q.shift();if(!l){if(this.on.more?.()===false)this.on.finished?.();return}this.say(l,0)}
+  say(l,tries){
+    const k=this.k,since=performance.now()-this.cut;
+    if(since<260){this.later=setTimeout(()=>{if(k===this.k)this.say(l,tries)},260-since);return}
+    const s=speechSynthesis,u=new SpeechSynthesisUtterance(l.text),mine=()=>k===this.k&&this.keep===u;u.lang='en-US';u.rate=Math.max(.5,Math.min(3,this.rate));
+    // the system picks the voice; naming one that isn't really installed is silent, so only try that last
+    if(tries>1){const vs=s.getVoices().filter(v=>/^en[-_]US/i.test(v.lang)),v=vs.find(v=>/samantha/i.test(v.name))||vs.find(v=>v.localService)||vs[0];if(v)u.voice=v}
+    let begun=0,real=false;const est=l.text.length/15/u.rate*1000;
+    const start=()=>{if(!mine()||begun)return;begun=performance.now();clearTimeout(this.wd);this.on.pos?.(l,0,1);clearInterval(this.iv);this.iv=setInterval(()=>{if(!mine())return;if(!real)this.on.pos?.(l,Math.min(.98,(performance.now()-begun)/est),1)},120)};
+    const next=()=>{if(!mine())return;clearInterval(this.iv);clearTimeout(this.wd);this.on.made?.(l);if(this.run)this.go()};
+    u.onstart=start;u.onboundary=e=>{if(!mine())return;start();if(e.name&&e.name!=='word')return;real=true;this.on.pos?.(l,e.charIndex/l.text.length,1)};
+    u.onend=()=>{if(begun)next()};u.onerror=e=>{if(mine()&&begun&&!/interrupt|cancel/.test(e.error||''))next()};
+    this.keep=u;if(s.paused)s.resume();s.speak(u);clearTimeout(this.wd);
+    this.wd=setTimeout(()=>{if(!mine()||begun)return;s.cancel();this.cut=performance.now();this.keep=null;if(tries<2)this.say(l,tries+1);else{this.run=false;this.on.silent?.()}},1800)}
 }

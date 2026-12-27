@@ -213,6 +213,7 @@ const heard={
   more(){if(!tk||tk.sample)return false;feed();return V.waiting()>0||!!V.cur||!cur.done||V.lines?.length>V.at},
   finished(){if(tk?.sample){tk=null;V.pause();return}if(playing==='voice'){cur.pos=last();stop();tk=null}},
   wait(on){if(playing==='voice')pill(on?'Making speech':'')},
+  silent(){const t='Your phone didn’t start speaking. Close Read fully, open it again and try once more.';if($('dvoice').open)$('vh').textContent=t;else{stop();tk=null;say('Your phone didn’t start speaking. Close Read and try again.')}},
   stopped(){stop()},step(n){if(playing==='voice')pill(n<2?'Waking the voice':'Almost ready')}};
 function voiceOf(){if(V&&Vk===S.eng)return V;if(V){V.clear();V.drop?.()}Vk=S.eng;V=S.eng==='natural'?new A.Voice(heard):new A.Phone(heard);tk=null;return V}
 /* the next stretch to say: a sentence or so, never across a paragraph */
@@ -248,6 +249,7 @@ async function voices(){
   $('vl').replaceChildren(...Object.entries(A.VOICES).map(([k,[n,d]])=>{const q=document.createElement('button'),t=document.createElement('span'),m=document.createElement('small');t.textContent=n;m.textContent=d;q.append(t,m);q.setAttribute('aria-pressed',S.eng==='natural'&&S.voice===k);q.onclick=()=>pickVoice(k);return q}));
   $('vph').hidden=!A.Phone.ok();$('vph').setAttribute('aria-pressed',S.eng==='phone')}
 function pickVoice(k){
+  $('vh').textContent='Can’t hear it? Turn up the volume, and check that Silent Mode is off.';
   S.eng=k==='phone'?'phone':'natural';if(k!=='phone')S.voice=k;S.von=true;keepS();ear();const v=voiceOf();v.unlock();v.clear();speed(S.vw);v.rate=1;
   for(const q of $('vl').children)q.setAttribute('aria-pressed',k!=='phone'&&q.firstChild.textContent===A.VOICES[k][0]);$('vph').setAttribute('aria-pressed',k==='phone');
   const me=tk={sample:true},hi=()=>{if(tk!==me)return;v.add({id:++vi,text:k==='phone'?'This is how your phone reads.':`Hi, I'm ${A.VOICES[k][0]}. This is how I sound when I read to you.`,gap:.1},S.voice);v.play()};

@@ -132,7 +132,7 @@ dialog h2{font-size:26px;margin-bottom:14px}
 #scale{position:relative;height:26px;font-size:14px;color:var(--dim)}#scale span{position:absolute;white-space:nowrap}
 .close{width:100%;background:var(--blue);color:light-dark(#fff,#00102e);margin-top:20px}
 #paste{width:100%;min-height:170px;border:1px solid var(--line);border-radius:14px;background:none;padding:14px;font-size:16px}
-#dvoice h3{font-size:20px;margin:22px 0 4px}#dvoice p{margin:0 0 12px;color:var(--dim);line-height:1.5}#h6a:focus{outline:0}#vc{font-size:14px;margin:22px 0 0!important}#vc a{color:var(--blue)}
+#dvoice h3{font-size:20px;margin:22px 0 4px}#dvoice p{margin:0 0 12px;color:var(--dim);line-height:1.5}#h6a:focus{outline:0}#vh{font-size:14px;margin:10px 0 0!important}#vc{font-size:14px;margin:22px 0 0!important}#vc a{color:var(--blue)}
 #vd,#vph{width:100%;border:1.5px solid var(--blue);color:var(--blue)}#vph[aria-pressed=true]{background:var(--glow);color:var(--ink)}
 #vb{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:0 0 12px}#vb i{display:block;height:100%;width:0;background:var(--blue);border-radius:9px}
 #vl{display:grid;grid-template-columns:1fr 1fr;gap:10px}#vl[hidden]{display:none}#vl button{text-align:left;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px}#vl span{display:block;font:500 18px/1.2 Literata,serif}#vl small{color:var(--dim);font-size:13px}#vl [aria-pressed=true]{border-color:var(--blue);background:var(--glow)}#vl [aria-pressed=true] small{color:var(--ink)}
@@ -151,7 +151,7 @@ dialog h2{font-size:26px;margin-bottom:14px}
 <p id="sn"></p><button class="pill close">Done</button></dialog>
 <dialog id="dvoice" aria-labelledby="h6a"><h2 id="h6a" tabindex="-1" autofocus>Read aloud</h2>
 <h3>Natural voice</h3><p id="vp" role="status"></p><div id="vb" hidden><i></i></div><button class="pill" id="vd">Download</button><div id="vl" hidden></div><button class="text" id="vx" hidden>Remove download</button>
-<h3>Your phone’s own voice</h3><p>More robotic, but it needs no download and works at any speed.</p><button class="pill" id="vph" aria-pressed="false">Use my phone’s voice</button>
+<h3>Your phone’s own voice</h3><p>More robotic, but it needs no download and works at any speed.</p><button class="pill" id="vph" aria-pressed="false">Use my phone’s voice</button><p id="vh">Can’t hear it? Turn up the volume, and check that Silent Mode is off.</p>
 <p id="vc">Natural voices: <a href="https://huggingface.co/kyutai/pocket-tts">Pocket TTS by Kyutai</a> (CC BY 4.0), downloaded from Hugging Face.</p>
 <button class="pill close">Done</button></dialog>
 <dialog id="dpaste" aria-labelledby="h4a"><h2 id="h4a"><label for="paste">Paste text</label></h2><textarea id="paste"></textarea><button class="pill close" id="usep">Read this</button></dialog>
