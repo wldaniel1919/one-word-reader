@@ -1,6 +1,6 @@
 // Keeps the whole app on the device so it opens without a connection.
 // Change VERSION whenever any file below changes.
-const VERSION = 'reader-b52b3db37a';
+const VERSION = 'reader-voice-v2-20261227';
 const FILES = [
   './',
   'app.js',
