@@ -198,7 +198,7 @@ function speed(v){
   if(S.von)S.vw=Math.max(110,Math.min(400,v));else S.wpm=Math.max(100,Math.min(900,v));keepS();setRate();
   const p=pace(),x=(p/usual()).toFixed(1),w=S.von?x+'x':p<=350?'steady':p<=500?'fast':'gist only',r=$('rate'),q=$('sr');r.textContent=p;const s=document.createElement('small');s.textContent=w;r.append(s);r.setAttribute('aria-label',`Speed: ${p} words a minute, ${w}`);
   q.min=S.von?110:100;q.max=S.von?400:900;q.step=stepBy();q.value=p;$('scale').hidden=S.von;$('sv').textContent=p;
-  $('sn').textContent=S.von?`This voice talks at about ${usual()} words a minute on its own, so this is ${x}x. The pitch stays the same. If your phone can’t make speech this fast, it eases off for a moment to catch up.`:p<=350?'Up to 350, people understood one-word reading as well as normal reading.':p<=500?'Past 350, understanding started to drop. Good for easy or familiar text.':'This fast, expect the gist and not the details. Skim may serve you better.';label()}
+  $('sn').textContent=S.von?`This voice talks at about ${usual()} words a minute on its own, so this is ${x}x. The pitch stays the same. The app measures each line and adjusts the pace to stay close to your setting. The pitch stays the same.`:p<=350?'Up to 350, people understood one-word reading as well as normal reading.':p<=500?'Past 350, understanding started to drop. Good for easy or familiar text.':'This fast, expect the gist and not the details. Skim may serve you better.';label()}
 
 /* read aloud: the voice sets the pace, and the words follow it */
 let A=null,V=null,Vk='',tk=null,vt=0,vi=0,perW=.05;
@@ -209,7 +209,7 @@ const heard={
   pos(l,sec,total){if(playing!=='voice'||seeking||!l.idx)return;if(!l.seen){l.seen=1;pill('')}const x=Math.min(l.tot,sec/(total||Math.max(sec,l.tot*perW))*l.tot);let j=l.j||0;while(j+1<l.idx.length&&l.cum[j+1]<=x)j++;
     if(l.j!==j||cur.pos!==l.idx[j]){l.j=j;cur.pos=l.idx[j];S.mode==='focus'?focusWord(cur.pos):light(cur.pos)}
     const now=performance.now();if(now-tick>250){tick=now;label();ribbon();feed()}if(now-savedAt>4000)save()},
-  made(l){if(l.error){if(playing==='voice'&&(bad=(bad||0)+1)>2){bad=0;stop();tk=null;say('The voice ran into a problem. Tap play to try again.')}return feed()}bad=0;if(l.idx&&l.n&&l.tot>20&&A.voiced){const v=A.voiced(l);perW=.8*perW+.2*(v[v.length-1]/l.tot)}feed()},
+  made(l){if(l.error){if(playing==='voice'&&(bad=(bad||0)+1)>2){bad=0;stop();tk=null;say('The voice ran into a problem. Tap play to try again.')}return feed()}bad=0;if(l.idx&&l.n&&A.voiced){const v=A.voiced(l),seconds=v[v.length-1]||l.n/24000;if(seconds>0){const spoken=Math.max(1,l.text.trim().split(/\\s+/).length),native=spoken*60/seconds;l.rate=Math.max(.55,Math.min(3,S.vw/native))}if(l.tot>20)perW=.8*perW+.2*(seconds/l.tot)}feed()},
   more(){if(!tk||tk.sample)return false;feed();return V.waiting()>0||!!V.cur||!cur.done||V.lines?.length>V.at},
   finished(){if(tk?.sample){tk=null;V.pause();return}if(playing==='voice'){cur.pos=last();stop();tk=null}},
   wait(on){if(playing==='voice')pill(on?'Making speech':'')},
