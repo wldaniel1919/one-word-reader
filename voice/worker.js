@@ -54,7 +54,7 @@ async function speak(job,mine){
   const E0=T('float32',none,[1,0,DIM]),T0=T('float32',none,[1,0,COND]);
   await step(E0,T('float32',te,[1,ids.length,COND]),ids.length);
   let ds={};for(const[i,,ty,sh,fill]of decSpec){const n=sh.reduce((a,b)=>a*b,1);ds[i]=T(ty,ty==='int64'?new BigInt64Array(n):ty==='bool'?new Uint8Array(n).fill(fill==='ones'?1:0):new Float32Array(n).fill(fill==='nan'?NaN:fill==='ones'?1:0),sh)}
-  const S=T('float32',Float32Array.of(0),[1,1]),U=T('float32',Float32Array.of(1),[1,1]),std=Math.sqrt(job.temp??.6);
+  const S=T('float32',Float32Array.of(0),[1,1]),U=T('float32',Float32Array.of(1),[1,1]),std=Math.sqrt(job.temp??.45);
   const after=job.text.split(/\s+/).length<=4?3:1;let x=T('float32',new Float32Array(DIM).fill(NaN),[1,1,DIM]),pend=[],end=-1,sent=0,limit=Math.min(500,40+ids.length*9);
   for(let k=0;k<limit;k++){
     if(k%3===0){await yieldNow();if(mine!==epoch)return}

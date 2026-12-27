@@ -24,10 +24,11 @@ export function speakable(raw){
   t=t.replace(/\s+/g,' ').replace(/ ,/g,',').trim();if(!/[\p{L}\d]/u.test(t))return'';
   return(open?'\u0001':'')+t+(end||(shut?',':''))}
 /* a line of printed words -> what to say, and how long each word should take */
+const syllables=s=>{const x=s.toLowerCase().replace(/[^a-z]/g,'');if(!x)return 1;let n=(x.match(/[aeiouy]+/g)||[]).length;if(n>1&&/e$/.test(x)&&!/(le|ye)$/.test(x))n--;return Math.max(1,n)};
 export function line(words){
   let text='';const w=[];
   for(const x of words){if(/^[–—-]+$/.test(x)){if(text&&!/[.,;:!?]$/.test(text))text+=',';w.push(.5);continue}
     let t=speakable(x),n=0;if(t[0]==='\u0001'){t=t.slice(1);if(text&&!/[.,;:!?]$/.test(text)){text+=',';}}
-    if(t){text+=(text?' ':'')+t;n=t.replace(/[^\p{L}\d]/gu,'').length+2.4*t.split(' ').length}w.push(n)}
+    if(t){text+=(text?' ':'')+t;const parts=t.split(/\s+/);n=parts.reduce((a,p)=>a+.62+.78*syllables(p)+.025*p.replace(/[^\p{L}\d]/gu,'').length,0);if(/[,:;]/.test(t.slice(-1)))n+=.45;if(/[.!?]$/.test(t))n+=.9}w.push(n)}
   text=text.replace(/;/g,',').replace(/,+(?=[.!?,])/g,'');if(text&&!/[.!?]$/.test(text))text=text.replace(/[,:]$/,'')+'.';
   if(text)text=text[0].toUpperCase()+text.slice(1);return{text,w}}
