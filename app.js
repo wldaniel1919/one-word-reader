@@ -198,7 +198,7 @@ function speed(v){
   if(S.von)S.vw=Math.max(110,Math.min(400,v));else S.wpm=Math.max(100,Math.min(900,v));keepS();setRate();
   const p=pace(),x=(p/usual()).toFixed(1),w=S.von?x+'x':p<=350?'steady':p<=500?'fast':'gist only',r=$('rate'),q=$('sr');r.textContent=p;const s=document.createElement('small');s.textContent=w;r.append(s);r.setAttribute('aria-label',`Speed: ${p} words a minute, ${w}`);
   q.min=S.von?110:100;q.max=S.von?400:900;q.step=stepBy();q.value=p;$('scale').hidden=S.von;$('sv').textContent=p;
-  $('sn').textContent=S.von?`This voice talks at about ${usual()} words a minute on its own, so this is ${x}x. The pitch stays the same. If your phone can’t make speech this fast, it eases off for a moment to catch up.`:p<=350?'Up to 350, people understood one-word reading as well as normal reading.':p<=500?'Past 350, understanding started to drop. Good for easy or familiar text.':'This fast, expect the gist and not the details. Skim may serve you better.';label()}
+  $('sn').textContent=S.von?`This voice talks at about ${usual()} words a minute on its own, so this is ${x}x. The pitch stays the same. The app measures each line and adjusts the pace to stay close to your setting.`:p<=350?'Up to 350, people understood one-word reading as well as normal reading.':p<=500?'Past 350, understanding started to drop. Good for easy or familiar text.':'This fast, expect the gist and not the details. Skim may serve you better.';label()}
 
 /* read aloud: the voice sets the pace, and the words follow it */
 let A=null,V=null,Vk='',tk=null,vt=0,vi=0,perW=.05;
@@ -209,7 +209,7 @@ const heard={
   pos(l,sec,total){if(playing!=='voice'||seeking||!l.idx)return;if(!l.seen){l.seen=1;pill('')}const x=Math.min(l.tot,sec/(total||Math.max(sec,l.tot*perW))*l.tot);let j=l.j||0;while(j+1<l.idx.length&&l.cum[j+1]<=x)j++;
     if(l.j!==j||cur.pos!==l.idx[j]){l.j=j;cur.pos=l.idx[j];S.mode==='focus'?focusWord(cur.pos):light(cur.pos)}
     const now=performance.now();if(now-tick>250){tick=now;label();ribbon();feed()}if(now-savedAt>4000)save()},
-  made(l){if(l.error){if(playing==='voice'&&(bad=(bad||0)+1)>2){bad=0;stop();tk=null;say('The voice ran into a problem. Tap play to try again.')}return feed()}bad=0;if(l.idx&&l.n&&l.tot>20&&A.voiced){const v=A.voiced(l);perW=.8*perW+.2*(v[v.length-1]/l.tot)}feed()},
+  made(l){if(l.error){if(playing==='voice'&&(bad=(bad||0)+1)>2){bad=0;stop();tk=null;say('The voice ran into a problem. Tap play to try again.')}return feed()}bad=0;if(l.idx&&l.n&&A.voiced){const v=A.voiced(l),seconds=v[v.length-1]||l.n/24000;if(seconds>0){const spoken=Math.max(1,l.text.trim().split(/\\s+/).length),native=spoken*60/seconds;l.rate=Math.max(.55,Math.min(3,S.vw/native))}if(l.tot>20)perW=.8*perW+.2*(seconds/l.tot)}feed()},
   more(){if(!tk||tk.sample)return false;feed();return V.waiting()>0||!!V.cur||!cur.done||V.lines?.length>V.at},
   finished(){if(tk?.sample){tk=null;V.pause();return}if(playing==='voice'){cur.pos=last();stop();tk=null}},
   wait(on){if(playing==='voice')pill(on?'Making speech':'')},
@@ -335,8 +335,8 @@ function art(name){const r=seed(name),p=PAL[r()*PAL.length|0],a=r()*6.28,k=1+r()
 let seaR=0,seaT=0;
 function sea(t){
   const c=$('sea'),w=c.clientWidth,h=c.clientHeight,d=Math.min(2,devicePixelRatio||1);if(w){if(c.width!==(w*d|0)||c.height!==(h*d|0)){c.width=w*d;c.height=h*d}
-    const g=c.getContext('2d'),dk=isDark(),q=t/9000;g.setTransform(d,0,0,d,0,0);g.fillStyle=dk?'#02040b':'#1a5cff';g.fillRect(0,0,w,h);
-    const C=dk?['#06102e','#0a1d58','#0f2f94','#1a5cff','#0a1744','#040a1e']:['#2f6dff','#4b83ff','#1450ea','#0c3cc4','#082a94','#061c66'];
+    const g=c.getContext('2d'),dk=isDark(),q=t/9000;g.setTransform(d,0,0,d,0,0);g.fillStyle=dk?'#02040b':'#e32636';g.fillRect(0,0,w,h);
+    const C=dk?['#1b0508','#3a080d','#75121a','#e32636','#4a0509','#240307']:['#ff5b66','#e32636','#c51d2b','#a81624','#8d111e','#6f0b16'];
     C.forEach((col,j)=>{const y0=h*(.14+j*.135),am=h*(.05+.012*j);g.beginPath();g.moveTo(0,h);for(let x=0;x<=w+12;x+=12){const u=x/Math.max(w,420);g.lineTo(x,y0+Math.sin(u*4.2+q*(1+j*.13)+j*1.3)*am+Math.sin(u*8.5-q*.7+j)*am*.32+u*h*.05)}g.lineTo(w,h);g.closePath();g.fillStyle=col;g.fill()})}}
 function seaLoop(t){seaR=requestAnimationFrame(seaLoop);if(t-seaT<33)return;seaT=t;sea(t)}
 function seaOn(){seaOff();if(calm.matches)sea(4000);else seaR=requestAnimationFrame(seaLoop)}function seaOff(){cancelAnimationFrame(seaR)}
@@ -367,4 +367,9 @@ if(location.hash)history.replaceState(null,'',location.pathname);
 if(ls.get('voice-try')==='1'){ls.set('voice-try','');S.von=false;keepS();setTimeout(()=>say('The natural voice closed the app last time, so read aloud is off. The phone’s own voice should work.'),600)}
 look();speed(pace());ear();ui();shelf();seaOn();
 import('./voice/voice.js').then(m=>{A=m;if(S.von)speed(S.vw)}).catch(()=>{});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator){
+  if(location.hostname==='raw.githack.com'){
+    navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
+    if('caches'in window)caches.keys().then(ks=>ks.forEach(k=>caches.delete(k))).catch(()=>{});
+  }else navigator.serviceWorker.register('sw.js').catch(()=>{});
+}

@@ -1,0 +1,21 @@
+name: Validate reader
+on:
+  push:
+    branches: [main, voice-improvements-test]
+  pull_request:
+    branches: [main]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          for file in app.js engine.js voice/*.js; do
+            node --experimental-default-type=module --check "$file"
+          done
+      - name: Test speech text and timing
+        run: node --experimental-default-type=module --test tests/*.test.js
