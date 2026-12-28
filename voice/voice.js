@@ -46,7 +46,7 @@ export class Voice{
   /* must be called from a tap */
   unlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
     if(!this.ctx||this.ctx.state==='closed'){const A=window.AudioContext||window.webkitAudioContext;try{this.ctx=new A({sampleRate:RATE,latencyHint:'playback'})}catch{this.ctx=new A}
-      this.ctx.onstatechange=()=>{if(this.run&&this.ctx.state==='interrupted')this.on.stopped?.()}}
+      this.ctx.onstatechange=()=>{if(this.run&&this.ctx?.state==='interrupted')this.on.stopped?.()}}
     if(this.ctx.state!=='running')this.ctx.resume().catch(()=>{})}
   load(){
     return this.loading??=new Promise((ok,no)=>{
@@ -57,7 +57,8 @@ export class Voice{
         l.pcm=d.pcm;l.n=d.pcm.length;l.words=d.at;l.done=true;l.error=!l.n;const s=l.n/RATE;if(d.took>.1&&s){const g=s/d.took;this.speed=this.speed?.7*this.speed+.3*g:g}
         if(s)this.pace.see(l,(s+l.gap)*l.sp**CURVE);this.on.made?.(l)};
       w.postMessage({t:'load',store:STORE,here:HERE})})}
-  drop(){this.w?.terminate();this.w=null;this.loading=null;this.ctx?.close().catch(()=>{});this.ctx=null}
+  /* the sound output closes a little later: closing it as the phone's own voice starts can cut that voice off */
+  drop(){this.run=false;clearInterval(this.iv);cancelAnimationFrame(this.raf);this.quiet();this.w?.terminate();this.w=null;this.loading=null;const c=this.ctx;this.ctx=null;if(c){c.onstatechange=null;setTimeout(()=>c.close().catch(()=>{}),4000)}}
   quiet(){for(const s of this.src){s.onended=null;try{s.stop()}catch{}}this.src.clear();this.marks=[];this.st.reset();this.next=0;this.fresh=true}
   clear(){this.w?.postMessage({t:'clear'});this.quiet();this.lines=[];this.at=this.off=0}
   /* l: {id, text, gap: seconds of silence after} */
@@ -102,11 +103,11 @@ function hush(){ // half a second of silence, looped, as a WAV
   const n=4000,b=new Uint8Array(44+n).fill(128),v=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
   w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
   const a=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));a.loop=true;a.setAttribute('playsinline','');return a}
-/* Asked for 1.5x, iPhones have spoken at about 2.5x: [what to ask for, what you get]. Not every version does, so Phone checks which curve fits. */
-const EVEN=[[.1,.1],[10,10]],ODD=[[.1,.55],[.5,.77],[1,1],[1.08,1.24],[1.17,1.5],[1.25,1.71],[1.34,1.96],[1.5,2.49],[2,4],[10,20]];
+/* Asked for 1.5x, an iPhone speaks at about 2.5x: [what to ask for, what you get]. Pace corrects what is left. */
+const EVEN=[[.1,.1],[10,10]],ODD=[[.1,.55],[.5,.77],[1,1],[1.08,1.24],[1.17,1.5],[1.25,1.71],[1.34,1.96],[1.5,2.49],[2,4]];
 const across=(C,x,f,t)=>{let i=1;while(i<C.length-1&&C[i][f]<x)i++;const a=C[i-1],b=C[i];return clamp(a[t]+(b[t]-a[t])*(x-a[f])/(b[f]-a[f]),a[t],b[t])};
 export class Phone{
-  constructor(on){this.on=on;this.wpm=180;this.pace=new Pace(175);this.curve=/Apple/.test(navigator.vendor||'')?ODD:EVEN;this.odds=0;this.q=[];this.run=false;this.k=0;this.cut=-1e4}
+  constructor(on){this.on=on;this.wpm=180;this.pace=new Pace(175);this.curve=/Apple/.test(navigator.vendor||'')?ODD:EVEN;this.q=[];this.run=false;this.k=0;this.cut=-1e4}
   static ok(){return'speechSynthesis'in window}
   /* must be called from a tap */
   unlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
@@ -119,9 +120,7 @@ export class Phone{
   play(){this.run=true;if(!this.cur)this.go()}
   pause(){this.run=false;this.clear();clearTimeout(this.off);this.off=setTimeout(()=>this.bed?.pause(),600)}
   drop(){this.pause()}
-  heard({l,rate},sec){
-    if(this.curve===ODD&&rate>1.1&&l.tot>40){const off=C=>Math.abs(Math.log(sec*across(C,rate,0,1)/l.tot/.048));this.odds+=off(ODD)-off(EVEN);if(this.odds>.15){this.curve=EVEN;this.pace=new Pace(175)}}
-    this.pace.see(l,sec*across(this.curve,rate,0,1))}
+  heard({l,rate},sec){this.pace.see(l,sec*across(this.curve,rate,0,1))}
   go(){const l=this.cur=this.q.shift();if(!l){if(this.on.more?.()===false)this.on.finished?.();return}this.say(l,0)}
   say(l,tries){
     const k=this.k,since=performance.now()-this.cut;

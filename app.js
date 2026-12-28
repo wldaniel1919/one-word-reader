@@ -222,7 +222,7 @@ const heard={
   wait(on){if(playing==='voice')pill(on?'Making speech':'')},
   silent(){const t='Your phone didn’t start speaking. Close Read fully, open it again and try once more.';if($('dvoice').open)$('vh').textContent=t;else{stop();tk=null;say('Your phone didn’t start speaking. Close Read and try again.')}},
   stopped(){stop()}};
-function voiceOf(){if(V&&Vk===S.eng)return V;if(V){V.clear();V.drop?.()}Vk=S.eng;V=S.eng==='natural'?new A.Voice(heard):new A.Phone(heard);tk=null;return V}
+function voiceOf(){if(V&&Vk===S.eng)return V;const old=V;old?.clear();Vk=S.eng;V=S.eng==='natural'?new A.Voice(heard):new A.Phone(heard);V.unlock();old?.drop();tk=null;return V}
 /* the next stretch to say: a sentence or so, never across a paragraph */
 function nextLine(){
   const b=cur,W=b.W,n=W.length;
@@ -281,7 +281,7 @@ function ribbon(){
   g.fillStyle=pick('--ink');g.beginPath();g.roundRect(px-2,2,4,h-4,2);g.fill()}
 const probe=document.createElement('i');probe.style.display='none';document.body.append(probe);
 const pick=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
-let drag=false;const seek=e=>{const q=$('stream').getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-q.left-8)/(q.width-16)));[a,z]=span(cur);go(Math.max(a,sstart(a+Math.round(f*(z-1-a)))))};
+let drag=false;const seek=e=>{const q=$('stream').getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-q.left-8)/(q.width-16))),[a,z]=span(cur);go(Math.max(a,sstart(a+Math.round(f*(z-1-a)))))};
 $('stream').onpointerdown=e=>{if(!cur?.done)return;stop();drag=true;$('stream').setPointerCapture(e.pointerId);seek(e)};
 $('stream').onpointermove=e=>{if(drag)seek(e)};$('stream').onpointerup=$('stream').onpointercancel=()=>drag=false;
 $('stream').onkeydown=e=>{const k={ArrowLeft:-.01,ArrowRight:.01,PageDown:-.1,PageUp:.1}[e.key];if(k){e.preventDefault();e.stopPropagation();const[a,z]=span(cur);go(Math.max(a,Math.min(z-1,cur.pos+Math.round(k*(z-a)))))}};
