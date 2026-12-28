@@ -1,6 +1,6 @@
 // Keeps the whole app on the device so it opens without a connection.
 // Change VERSION whenever any file below changes.
-const VERSION = 'reader-b52b3db37a';
+const VERSION = 'reader-62d9b7e8a5';
 const FILES = [
   './',
   'app.js',
@@ -19,9 +19,7 @@ const FILES = [
   'voice/worker.js',
   'voice/ort.min.mjs',
   'voice/ort-wasm-simd-threaded.mjs',
-  'voice/main.onnx',
-  'voice/tok.json',
-  'voice/decoder.json'
+  'voice/phonemizer.js'
 ];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))).then(() => self.skipWaiting())));

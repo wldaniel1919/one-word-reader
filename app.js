@@ -2,17 +2,17 @@ const $=i=>document.getElementById(i);
 const PDFW='lib/pdf.worker.min.js';
 const root=document.documentElement,calm=matchMedia('(prefers-reduced-motion:reduce)');
 const SAMPLE=`How this works
-Reading faster is mostly a matter of choosing. Some pages deserve every word, and some only need a look. You have three ways through a page, and you can switch between them at any point.
-Skim shows you the shape of a chapter. It plays the opening of each paragraph and moves on, while the rest stays on the page in case something catches your eye. Tap any word to read from there.
-Flow is for real reading. The whole page stays in view and a light moves along at your pace. If you lose the thread, just look back up the page, the way you would with a printed book.
+Reading faster is mostly a matter of choosing. Some pages deserve every word, and some can go by quickly. You have two ways through a page, and you can switch between them at any point.
+Flow keeps the whole page in view while a light moves along at your pace. Tap any word to read from there. If you lose the thread, just look back up the page, the way you would with a printed book.
 Focus shows one word at a time in the same spot, so your eyes can rest. It suits a small screen and a simple, well-written text. Tap to pause and you will see the full sentence again.
 Whenever a passage gets hard, press and hold anywhere on the page. The pace drops until you let go.
-The blue ribbon at the bottom is your book. It widens where the sentences run long and narrows where they are short, so you can see the slow water coming. Drag along it to travel, or use the chapter bar beneath it.
+The blue ribbon at the bottom is the chapter you are in. It widens where the sentences run long and narrows where they are short, so you can see the slow water coming. Drag along it to move within the chapter, and use the bar beneath it to change chapters.
 Now add a book of your own.`;
 
 /* settings and places: the only things kept besides your books */
-let S={mode:'flow',wpm:300,size:21,theme:'auto',breath:true,cite:false,von:false,eng:'',voice:'alba',vw:200};
+let S={mode:'flow',wpm:300,size:21,theme:'auto',breath:true,cite:false,von:false,eng:'',voice:'jasper',vw:200};
 try{Object.assign(S,JSON.parse(ls.get('read-prefs')||ls.get('slip-prefs')))}catch{}
+if(S.mode!=='focus')S.mode='flow';
 const keepS=()=>ls.set('read-prefs',JSON.stringify(S));
 const places=new Map(Object.entries((()=>{try{return JSON.parse(ls.get('ow-places'))||{}}catch{return{}}})()));
 const pkey=id=>/^(sample$|paste\|)/.test(id)?id:'f'+id.slice(id.lastIndexOf('|')+1),isFile=k=>/^f\d+$/.test(k);
@@ -34,9 +34,6 @@ const last=()=>Math.max(0,cur.W.length-1);
 function pstart(i,cap=3000){let s=i;while(s>0&&!cur.P.has(s)&&i-s<cap)s--;return s}
 function pend(i,cap=3000){let e=i+1;while(e<cur.W.length&&!cur.P.has(e)&&e-i<cap)e++;return e}
 function sstart(i){let s=i;while(s>0&&!cur.P.has(s)&&!isStop(cur.W[s-1])&&i-s<200)s--;return s}
-/* the opening: the first sentence, or the first two when the first is very short */
-function openEnd(b,s){let i=s;const n=b.W.length;do i++;while(i<n&&!b.P.has(i)&&i-s<60&&!(i-s>=6&&isStop(b.W[i-1])));return i}
-function skimTo(i){const n=cur.W.length;if(S.mode!=='skim'||i>=n||cur.P.has(i))return i;const s=pstart(i);return i<openEnd(cur,s)||i>=(cur.free??Infinity)&&i<cur.freeTo?i:Math.min(n,pend(i,1e9))}
 function skipCite(i){
   if(!S.cite)return i;const W=cur.W;
   while(i<W.length&&/^[(\[]/.test(W[i])){let j=i,s='';for(;j<W.length&&j<i+60;j++){s+=(s?' ':'')+W[j];if(/[)\]][.,;:]*$/.test(W[j]))break}
@@ -48,11 +45,11 @@ const joined=w=>/[\p{L}\p{N}][-\u2010\u2011\u2013\u2014][\p{L}\p{N}]/u.test(w);
 const wordT=w=>(joined(w)?2:w.length>8?1.3:1)+(/[,;:—–]["'”’)]*$/.test(w)?.35:0);
 const restT=(b,i)=>!S.breath?0:b.P.has(i+1)?2.4:isStop(b.W[i])?1.6:0;
 function average(b){const n=b.W.length,st=Math.max(1,n/9000|0);let a=0,c=0;for(let i=0;i<n;i+=st){a+=wordT(b.W[i])+restT(b,i);c++}b.avg=c?a/c:1}
-function measure(b){ // words in all the openings, and the width of the ribbon
-  let k=0;for(const s of b.P)k+=openEnd(b,s)-s;b.share=k/Math.max(1,b.W.length);
-  const N=72,n=b.W.length,v=[];for(let j=0;j<N;j++){const a=n*j/N|0,e=Math.min(n,Math.max(a+1,Math.min(a+500,n*(j+1)/N|0)));let q=0;for(let i=a;i<e;i++)if(isStop(b.W[i])||b.P.has(i+1))q++;v.push((e-a)/(q+1))}
+/* the width of the ribbon: long sentences wide, short ones narrow, for words from a to z */
+function measure(b,a0,z){
+  const N=72,n=z-a0,v=[];for(let j=0;j<N;j++){const a=a0+(n*j/N|0),e=Math.min(z,Math.max(a+1,Math.min(a+500,a0+(n*(j+1)/N|0))));let q=0;for(let i=a;i<e;i++)if(isStop(b.W[i])||b.P.has(i+1))q++;v.push((e-a)/(q+1))}
   const o=[...v].sort((x,y)=>x-y),lo=o[N*.05|0],hi=o[N*.95|0];
-  const z=v.map(x=>hi>lo?Math.min(1,Math.max(0,(x-lo)/(hi-lo))):.5);b.rib=z.map((x,i)=>.22+.78*((z[i-1]??x)+2*x+(z[i+1]??x))/4)}
+  const y=v.map(x=>hi>lo?Math.min(1,Math.max(0,(x-lo)/(hi-lo))):.5);return y.map((x,i)=>.22+.78*((y[i-1]??x)+2*x+(y[i+1]??x))/4)}
 
 /* chapters: from the file's own contents, or found by their headings when it has none */
 const plain=t=>t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -80,11 +77,19 @@ function prep(b){
   else if(b.pages.length>1)for(const x of L){ // bookmarks point at a page: move to the heading on it
     const q=plain(x.t).split(' ').slice(0,5);let g=0,h=b.pages.length-1;while(g<h){const m=(g+h+1)>>1;b.pages[m]<=x.i?g=m:h=m-1}
     const end=b.pages[g+1]??b.W.length;for(let j=x.i;j<end;j++)if(b.P.has(j)&&plain(b.W.slice(j,j+q.length+2).join(' ')).startsWith(q.join(' '))){x.i=j;break}}
-  b.chapters=L.map((x,n)=>({x,n})).sort((p,q)=>p.x.i-q.x.i||p.n-q.n).map(o=>o.x)}
-function at(b){let l=-1,h=b.chapters.length-1;while(l<h){const m=(l+h+1)>>1;b.chapters[m].i<=b.pos?l=m:h=m-1}return l}
+  b.chapters=L.map((x,n)=>({x,n})).sort((p,q)=>p.x.i-q.x.i||p.n-q.n).map(o=>o.x);b.list=null}
+/* what the slider and the arrows go by: whole chapters. Sections count only when the top level is Part One, Part Two. A long book with no chapters gets even stretches instead */
+function chaps(b){
+  if(!b.done)return[];if(b.list)return b.list;const n=b.W.length,all=b.chapters,top=all.filter(x=>!/^\u2003/.test(x.t));
+  if(all.length)return b.list=top.length<3||top.filter(x=>/^(part|book|unit|volume|section)\b/i.test(x.t.trim())).length>1?all:top;
+  const k=n<9000?0:Math.round(n/5000);let L=[];for(let j=0;j<k;j++){let i=n*j/k|0;const f=i;while(i>0&&!b.P.has(i)&&f-i<400)i--;while(i>0&&!b.P.has(i)&&!isStop(b.W[i-1]))i--;L.push({t:`Part ${j+1} of ${k}`,i,part:true})}
+  return b.list=L}
+function at(b,L=b.chapters){let l=-1,h=L.length-1;while(l<h){const m=(l+h+1)>>1;L[m].i<=b.pos?l=m:h=m-1}return l}
+/* the first word of the chapter you're in, and the first word after it */
+function span(b){const L=chaps(b),k=at(b,L),n=b.done?b.W.length:Math.max(b.W.length,places.get(pkey(b.id))?.n||0);return[k<0?0:L[k].i,L.find(x=>x.i>b.pos)?.i??n]}
 const mins=n=>{const m=n/pace();return m<1?'under a minute':m<60?`${Math.round(m)} min`:`${m/60|0} h ${Math.round(m%60)} min`};
 function chapter(d){
-  const b=cur,L=b?.chapters||[];if(!L.length)return;const k=at(b);
+  const b=cur;if(!b)return;const L=chaps(b);if(!L.length)return;const k=at(b,L);
   if(d>0){const x=L.find(x=>x.i>b.pos);if(x)go(x.i)}
   else{const s=k<0?0:L[k].i;if(b.pos-s>25)return go(s);let j=k-1;while(j>=0&&L[j].i>=s)j--;go(j>=0?L[j].i:0)}}
 
@@ -108,7 +113,7 @@ async function openFile(f,quiet){
   busy.delete(id);shelf()}
 async function finish(b){
   b.done=true;b.prog='';average(b);if(b.want!=null){b.pos=Math.min(b.want,b.W.length-1);b.want=null;b.saw=b.pos}
-  prep(b);measure(b);note(b,true);navigator.storage?.persist?.().catch(()=>{});
+  prep(b);note(b,true);navigator.storage?.persist?.().catch(()=>{});
   if(!b.demo){await put('text',{id:b.id,t:pack(b)});await put('meta',meta(b))}
   if(cur===b){if(!playing)draw();label();if(b.warn)say(b.warn);ls.set('ow-open',b.id)}}
 async function openSaved(id){
@@ -117,8 +122,8 @@ async function openSaved(id){
   const m=await get('meta',id),t=await get('text',id);if(!m||!t)return false;
   const b=Object.assign(make(id,m.name),{pages:m.pages||[],chapters:m.chapters||[],pos:m.pos,done:true});unpack(b,t.t);
   const k=pkey(id),p=places.get(k),at=m.pat??m.at;if(!p||p.at<at)places.set(k,{pos:m.pos,n:m.n,name:m.name,at});
-  prep(b);aim(b);average(b);measure(b);enter(b);ls.set('ow-open',id);return true}
-function demo(){const b=make('demo','How this works');b.demo=true;addText(b,SAMPLE);b.done=true;average(b);measure(b);return b}
+  prep(b);aim(b);average(b);enter(b);ls.set('ow-open',id);return true}
+function demo(){const b=make('demo','How this works');b.demo=true;addText(b,SAMPLE);b.done=true;average(b);return b}
 function grew(b){ // called by the PDF and EPUB readers as text arrives
   if(b.want!=null&&b.W.length>b.want){b.pos=b.want;b.want=null;b.saw=b.pos;if(cur===b){R=null;draw()}}
   if(cur!==b)return;if(!R&&b.want==null)draw();else grow();label()}
@@ -127,26 +132,26 @@ async function save(){const b=cur;savedAt=performance.now();if(!b||b.gone)return
 /* views */
 function enter(b){if(cur!==b){stop();save()}cur=b;R=null;$('home').hidden=true;$('read').hidden=false;if(location.hash!=='#read')location.hash='read';seaOff();mode(S.mode);draw();label();tint()}
 function leave(){stop();save().then(shelf);$('read').hidden=true;$('home').hidden=false;if(location.hash==='#read')history.replaceState(null,'',location.pathname);seaOn();tint()}
-function mode(m){S.mode=m;keepS();const c=$('read').classList;c.toggle('skim',m==='skim');for(const x of $('modes').children)x.setAttribute('aria-pressed',x.dataset.m===m);$('page').hidden=m==='focus';$('one').hidden=m!=='focus'}
+function mode(m){S.mode=m;keepS();for(const x of $('modes').children)x.setAttribute('aria-pressed',x.dataset.m===m);$('page').hidden=m==='focus';$('one').hidden=m!=='focus'}
 function draw(){if(!cur)return;if(!cur.W.length||cur.want!=null){$('text').replaceChildren();$('wp').textContent=$('wm').textContent=$('wq').textContent=$('sent').textContent='';ribbon();return}
   cur.pos=Math.min(cur.pos,last());if(S.mode==='focus')focusWord(cur.pos),sentence();else light(cur.pos,true);ribbon()}
 function label(){
   const b=cur;if(!b||$('read').hidden)return;const n=b.W.length;
-  const L=b.done?b.chapters:[],k=L.length?at(b):-1,nx=L.find(x=>x.i>b.pos);
+  const L=chaps(b),k=at(b,L),nx=L.find(x=>x.i>b.pos),[a,z]=span(b),here=Math.round(100*(b.pos-a)/Math.max(1,z-1-a)),all=Math.round(100*b.pos/Math.max(1,n-1));
   $('where').textContent=b.name;$('ct').textContent=L.length?(k<0?'Before the first chapter':L[k].t.trim()):b.pages.length>1?'Go to a page':'Chapters';
-  $('cl').textContent=L.length?`${mins(((nx?.i??n)-b.pos)*(S.mode==='skim'?b.share||.35:1))} left in chapter`.replace(/^u/,'U'):b.done?'No chapters found':'Looking for chapters';
-  $('cp').disabled=!L.length||b.pos===0;$('cn').disabled=!nx;$('pc').textContent=Math.round(100*b.pos/Math.max(1,n-1))+'%';
-  const m=(n-b.pos)*(S.mode==='skim'?b.share||.35:1)/pace(),h=m/60|0;
-  $('left').textContent=b.prog?(b.want!=null?b.prog.replace('Loading','Finding your place,'):b.prog):m<1?'Under a minute left':h?`${h} h ${Math.round(m%60)} min left`:`${Math.round(m)} min left`;
-  $('stream').setAttribute('aria-valuenow',Math.round(100*b.pos/Math.max(1,n-1)))}
+  $('cl').textContent=L.length?`${mins((nx?.i??n)-b.pos)} left in ${L[0].part?'this part':'chapter'}`.replace(/^u/,'U'):b.done?'No chapters found':'Looking for chapters';
+  $('cp').disabled=!L.length||b.pos===0;$('cn').disabled=!nx;$('pc').textContent=L.length?`${here}% of ${L[0].part?'part':'chapter'}`:all+'%';
+  const m=(n-b.pos)/pace(),h=m/60|0;
+  $('left').textContent=b.prog?(b.want!=null?b.prog.replace('Loading','Finding your place,'):b.prog):(L.length?all+'% of book, ':'')+(m<1?'under a minute left':h?`${h} h ${Math.round(m%60)} min left`:`${Math.round(m)} min left`).replace(/^u/,L.length?'u':'U');
+  $('stream').setAttribute('aria-valuenow',here);$('stream').setAttribute('aria-label',L.length&&!L[0].part?'Place in chapter':'Place in this part')}
 
 /* the page: a window of paragraphs around your place */
 let R=null;const beam=document.createElement('div');beam.id='beam';
 function block(s,cap=400){
   let e=s+1;const W=cur.W,n=W.length;while(e<n&&!cur.P.has(e)&&!(e-s>=cap&&isStop(W[e-1]))&&e-s<cap*2)e++;
-  const p=document.createElement('p'),top=cur.P.has(s)||s===0,oe=top?openEnd(cur,s):s;
+  const p=document.createElement('p'),top=cur.P.has(s)||s===0;
   if(top&&e-s<=12&&!isStop(W[e-1])&&e<n&&/^[\p{Lu}\d]/u.test(W[s]))p.className='h';
-  let q=null;for(let i=s;i<e;i++){if(!q||isStop(W[i-1])||i===oe){q=document.createElement('span');q.className='s '+(i<oe||p.className?'o':'k');p.append(q)}
+  let q=null;for(let i=s;i<e;i++){if(!q||isStop(W[i-1])){q=document.createElement('span');q.className='s';p.append(q)}
     const w=document.createElement('span');w.textContent=W[i];w.dataset.i=i;R.el.set(i,w);q.append(w,' ')}
   return{p,s,e}}
 function build(i){
@@ -185,72 +190,74 @@ function frame(now){
   if(now>=due){
     const c=$('read').classList,late=now-due>200?now:due;
     if(rest){if(S.mode==='focus')c.add('blank');due=late+rest;rest=0;return requestAnimationFrame(frame)}
-    const b=cur;let i=playing==='first'?b.pos:b.pos+1;if(playing!=='first')i=skimTo(skipCite(i));playing=true;c.remove('blank');
+    const b=cur;let i=playing==='first'?b.pos:b.pos+1;if(playing!=='first')i=skipCite(i);playing=true;c.remove('blank');
     if(i>=b.W.length){if(b.done){b.pos=last();return stop()}due=now+150;return requestAnimationFrame(frame)}
     b.pos=i;const hold=S.mode==='focus'?(focusWord(i),0):light(i),u=60000/S.wpm/b.avg*(slow?1.8:1);
     rest=restT(b,i)*u;due=late+wordT(b.W[i])*u+hold;
     if(now-tick>250){tick=now;label();ribbon()}if(now-savedAt>4000)save()}
   requestAnimationFrame(frame)}
 function go(i){if(!cur?.W.length)return;if(cur.want!=null)cur.want=null;cur.pos=Math.max(0,Math.min(i,last()));$('read').classList.remove('blank');if(playing==='voice'){S.mode==='focus'?focusWord(cur.pos):light(cur.pos,R?.el.has(cur.pos)?undefined:true);clearTimeout(vt);seeking=true;vt=setTimeout(()=>{seeking=false;if(playing==='voice'&&!hopTo(cur.pos))speakFrom(cur.pos)},160)}else if(playing){playing='first';rest=0;due=performance.now()+150;if(S.mode!=='focus')light(cur.pos,R?.el.has(cur.pos)?undefined:true);else focusWord(cur.pos)}else{draw();save()}label();ribbon()}
-function hop(d){let i=cur.pos;if(d>0){if(S.mode==='skim')return go(pend(i,1e9));while(i<last()&&!stopAt(i))i++;go(i+1)}else{const s=sstart(i);go(i-s>2||s===0?s:S.mode==='skim'?pstart(s-1):sstart(s-1))}}
+function hop(d){let i=cur.pos;if(d>0){while(i<last()&&!stopAt(i))i++;go(i+1)}else{const s=sstart(i);go(i-s>2||s===0?s:sstart(s-1))}}
 const pace=()=>S.von?S.vw:S.wpm,stepBy=()=>S.von?10:25;
 function speed(v){
-  if(S.von)S.vw=Math.max(110,Math.min(400,v));else S.wpm=Math.max(100,Math.min(900,v));keepS();setRate();
-  const p=pace(),x=(p/usual()).toFixed(1),w=S.von?x+'x':p<=350?'steady':p<=500?'fast':'gist only',r=$('rate'),q=$('sr');r.textContent=p;const s=document.createElement('small');s.textContent=w;r.append(s);r.setAttribute('aria-label',`Speed: ${p} words a minute, ${w}`);
-  q.min=S.von?110:100;q.max=S.von?400:900;q.step=stepBy();q.value=p;$('scale').hidden=S.von;$('sv').textContent=p;
-  $('sn').textContent=S.von?`This voice talks at about ${usual()} words a minute on its own, so this is ${x}x. The pitch stays the same. If your phone can’t make speech this fast, it eases off for a moment to catch up.`:p<=350?'Up to 350, people understood one-word reading as well as normal reading.':p<=500?'Past 350, understanding started to drop. Good for easy or familiar text.':'This fast, expect the gist and not the details. Skim may serve you better.';label()}
+  if(S.von)S.vw=Math.max(110,Math.min(most(),v));else S.wpm=Math.max(100,Math.min(900,v));keepS();respeed(350);
+  const p=pace(),w=S.von?p<=200?'easy':p<=300?'brisk':'fast':p<=350?'steady':p<=500?'fast':'gist only',r=$('rate'),q=$('sr');r.textContent=p;const s=document.createElement('small');s.textContent=w;r.append(s);r.setAttribute('aria-label',`Speed: ${p} words a minute, ${w}`);
+  q.min=S.von?110:100;q.max=most();q.step=stepBy();q.value=p;$('scale').hidden=S.von;$('sv').textContent=p;
+  $('sn').textContent=S.von?`The voice is timed to match this number, pauses included. Ordinary talking is about 150 to 180.${S.eng==='phone'?' The first few sentences may drift while it learns your phone’s voice.':' It is clearest up to about 340.'}`:p<=350?'Up to 350, people understood one-word reading as well as normal reading.':p<=500?'Past 350, understanding started to drop. Good for easy or familiar text.':'This fast, expect the gist and not the details.';label()}
 
 /* read aloud: the voice sets the pace, and the words follow it */
-let A=null,V=null,Vk='',tk=null,vt=0,vi=0,perW=.05;
-const usual=()=>S.eng==='natural'&&A?.VOICES[S.voice]?.[2]||180;
-const setRate=()=>{if(V)V.rate=(S.von?S.vw/usual():1)*(slow?.7:1)};
+let A=null,V=null,Vk='',tk=null,vt=0,vi=0,rt=0;
+const setRate=()=>{if(V)V.wpm=S.vw*(slow?.65:1)};
+/* the phone can't change speed in the middle of a line, so start again from the word it's on */
+const respeed=ms=>{setRate();clearTimeout(rt);if(Vk==='phone'&&playing==='voice'&&!tk?.sample)rt=setTimeout(()=>{if(playing==='voice'&&!seeking)speakFrom(cur.pos)},ms)};
+const most=()=>S.von?S.eng==='phone'?500:400:900;
 const pill=t=>{$('slow').textContent=t||'Slower';$('read').classList.toggle('easing',!!t)};
 const heard={
-  pos(l,sec,total){if(playing!=='voice'||seeking||!l.idx)return;if(!l.seen){l.seen=1;pill('')}const x=Math.min(l.tot,sec/(total||Math.max(sec,l.tot*perW))*l.tot);let j=l.j||0;while(j+1<l.idx.length&&l.cum[j+1]<=x)j++;
+  pos(l,j){if(playing!=='voice'||seeking||!l.idx)return;if(!l.seen){l.seen=1;pill(slow?'Slower':'')}
     if(l.j!==j||cur.pos!==l.idx[j]){l.j=j;cur.pos=l.idx[j];S.mode==='focus'?focusWord(cur.pos):light(cur.pos)}
     const now=performance.now();if(now-tick>250){tick=now;label();ribbon();feed()}if(now-savedAt>4000)save()},
-  made(l){if(l.error){if(playing==='voice'&&(bad=(bad||0)+1)>2){bad=0;stop();tk=null;say('The voice ran into a problem. Tap play to try again.')}return feed()}bad=0;if(l.idx&&l.n&&l.tot>20&&A.voiced){const v=A.voiced(l);perW=.8*perW+.2*(v[v.length-1]/l.tot)}feed()},
+  made(l){if(l.error){if(playing==='voice'&&(bad=(bad||0)+1)>2){bad=0;stop();tk=null;say('The voice ran into a problem. Tap play to try again.')}return feed()}bad=0;feed()},
   more(){if(!tk||tk.sample)return false;feed();return V.waiting()>0||!!V.cur||!cur.done||V.lines?.length>V.at},
   finished(){if(tk?.sample){tk=null;V.pause();return}if(playing==='voice'){cur.pos=last();stop();tk=null}},
   wait(on){if(playing==='voice')pill(on?'Making speech':'')},
   silent(){const t='Your phone didn’t start speaking. Close Read fully, open it again and try once more.';if($('dvoice').open)$('vh').textContent=t;else{stop();tk=null;say('Your phone didn’t start speaking. Close Read and try again.')}},
-  stopped(){stop()},step(n){if(playing==='voice')pill(n<2?'Waking the voice':'Almost ready')}};
+  stopped(){stop()}};
 function voiceOf(){if(V&&Vk===S.eng)return V;if(V){V.clear();V.drop?.()}Vk=S.eng;V=S.eng==='natural'?new A.Voice(heard):new A.Phone(heard);tk=null;return V}
 /* the next stretch to say: a sentence or so, never across a paragraph */
 function nextLine(){
   const b=cur,W=b.W,n=W.length;
-  for(;;){let i=skimTo(skipCite(tk.next));if(i>=n||!b.done&&n-i<80)return null;
+  for(;;){let i=skipCite(tk.next);if(i>=n||!b.done&&n-i<80)return null;
     const idx=[];let c=0,brk=false;
-    for(;;){idx.push(i);c+=W[i].length+1;const at=i+1,to=skipCite(at),nx=skimTo(to),cited=to>at&&isStop(W[to-1]||'');brk=b.P.has(nx)||nx>=n||nx!==to;
-      const end=brk||(isStop(W[i])||cited)&&c>=(tk.first?12:45)||c>165&&/[,;:—–]$/.test(W[i])||c>225;i=nx;if(end)break}
+    for(;;){idx.push(i);c+=W[i].length+1;const at=i+1,to=skipCite(at),cited=to>at&&isStop(W[to-1]||'');brk=b.P.has(to)||to>=n;
+      const end=brk||(isStop(W[i])||cited)&&c>=(tk.first?12:Vk==='phone'&&S.vw>240?90:45)||c>165&&/[,;:—–]$/.test(W[i])||c>225;i=to;if(end)break}
     tk.next=i;const q=A.line(idx.map(k=>W[k]));if(!q.text)continue;tk.first=false;
     const cum=[];let t=0;for(const w of q.w){cum.push(t);t+=w}
-    return{id:++vi,text:q.text,idx,cum,tot:Math.max(1,t),gap:brk?(S.breath?.45:.2):(S.breath?.16:.06)}}}
+    return{id:++vi,text:q.text,c:q.c,k:q.k,idx,cum,tot:Math.max(1,t),gap:brk?(S.breath?.45:.2):(S.breath?.16:.06)}}}
 function feed(){if(!tk||tk.sample||!V||playing!=='voice'||Vk==='natural'&&!V.up)return;let k=4;while(k--&&V.waiting()<3&&V.ahead()<45){const l=nextLine();if(!l)break;V.add(l,S.voice)}}
 function speakFrom(i){
-  const me=tk={b:cur,next:i,first:true,skim:S.mode==='skim',voice:S.voice};V.clear();setRate();const go=()=>{if(tk!==me||playing!=='voice')return;feed();V.play()};
+  const me=tk={b:cur,next:i,first:true,voice:S.voice};V.clear();setRate();const go=()=>{if(tk!==me||playing!=='voice')return;feed();V.play()};
   if(Vk!=='natural'||V.up)return go();
   pill('Waking the voice');ls.set('voice-try','1');V.load(S.voice).then(()=>{V.up=true;ls.set('voice-try','');go()},()=>{ls.set('voice-try','');V.up=false;if(tk===me){stop();say('The voice couldn’t start. Try again, or use the phone’s own voice.')}})}
-function hopTo(i){if(Vk!=='natural'||!tk)return false;const l=V.lines.find(l=>l.done&&l.idx?.includes(i));if(!l)return false;l.j=l.idx.indexOf(i);return V.jump(l,l.cum[l.j]/l.tot)}
+function hopTo(i){if(Vk!=='natural'||!tk)return false;const l=V.lines.find(l=>l.done&&l.idx?.includes(i));if(!l)return false;l.j=l.idx.indexOf(i);return V.jump(l,l.j)}
 function talk(){
   const v=voiceOf();v.unlock();playing='voice';if(S.mode==='focus')$('sent').textContent='';else light(cur.pos,'stay');ui();setRate();clearInterval(talk.t);talk.t=setInterval(feed,600);
   navigator.wakeLock?.request('screen').then(l=>playing?wl=l:l.release()).catch(()=>{});
-  const same=Vk==='natural'&&tk&&!tk.sample&&tk.b===cur&&tk.skim===(S.mode==='skim')&&tk.voice===S.voice&&V.lines.length;
+  const same=Vk==='natural'&&tk&&!tk.sample&&tk.b===cur&&tk.voice===S.voice&&V.lines.length;
   if(same&&(tk.pos===cur.pos||hopTo(cur.pos)))return V.play();
   const s=sstart(cur.pos);speakFrom(tapped===cur.pos||cur.pos-s>14?cur.pos:s);tapped=-1}
 let tapped=-1,seeking=false,bad=0;
-function hush(){clearInterval(talk.t);clearTimeout(vt);seeking=false;V.pause();if(Vk==='natural'&&tk)tk.pos=cur.pos;else tk=null;pill('')}
+function hush(){clearInterval(talk.t);clearTimeout(vt);clearTimeout(rt);seeking=false;V.pause();if(Vk==='natural'&&tk)tk.pos=cur.pos;else tk=null;pill('')}
 function ear(){const e=$('ear');e.setAttribute('aria-pressed',S.von);e.setAttribute('aria-label',S.von?'Read aloud is on':'Read aloud')}
 function aloud(on){const p=playing;stop();S.von=on;keepS();ear();speed(pace());if(on||p)start(400)}
 async function voices(){
   sheet('dvoice');if(!A)try{A=await import('./voice/voice.js')}catch{return $('vp').textContent='Connect to the internet once to set this up.'}
   const have=await A.ready(),mb=Math.round(A.SIZE/1e6);$('vl').hidden=$('vx').hidden=!have;$('vd').hidden=have;if(!getting)$('vd').textContent=`Download (${mb} MB)`;
-  if(!getting)$('vp').textContent=have?'Made on your phone, so nothing you read is sent anywhere. Tap a voice to hear it and use it.':'Sounds like a person. It needs one download, best on Wi-Fi, and then works offline. The speech is made on your phone, so nothing you read is sent anywhere.';
+  if(!getting)$('vp').textContent=have?'Made on your phone, so nothing you read is sent anywhere. Tap a voice to hear it and use it.':'Smoother than most built-in voices. It needs one download and then works offline. The speech is made on your phone, so nothing you read is sent anywhere.';
   $('vl').replaceChildren(...Object.entries(A.VOICES).map(([k,[n,d]])=>{const q=document.createElement('button'),t=document.createElement('span'),m=document.createElement('small');t.textContent=n;m.textContent=d;q.append(t,m);q.setAttribute('aria-pressed',S.eng==='natural'&&S.voice===k);q.onclick=()=>pickVoice(k);return q}));
   $('vph').hidden=!A.Phone.ok();$('vph').setAttribute('aria-pressed',S.eng==='phone')}
 function pickVoice(k){
   $('vh').textContent='Can’t hear it? Turn up the volume, and check that Silent Mode is off.';
-  S.eng=k==='phone'?'phone':'natural';if(k!=='phone')S.voice=k;S.von=true;keepS();ear();const v=voiceOf();v.unlock();v.clear();speed(S.vw);v.rate=1;
+  S.eng=k==='phone'?'phone':'natural';if(k!=='phone')S.voice=k;S.von=true;keepS();ear();const v=voiceOf();v.unlock();v.clear();speed(S.vw);v.wpm=180;
   for(const q of $('vl').children)q.setAttribute('aria-pressed',k!=='phone'&&q.firstChild.textContent===A.VOICES[k][0]);$('vph').setAttribute('aria-pressed',k==='phone');
   const me=tk={sample:true},hi=()=>{if(tk!==me)return;v.add({id:++vi,text:k==='phone'?'This is how your phone reads.':`Hi, I'm ${A.VOICES[k][0]}. This is how I sound when I read to you.`,gap:.1},S.voice);v.play()};
   if(k==='phone')return hi();const p=$('vp'),was=p.textContent;if(!v.up)p.textContent='Waking the voice. The first time takes a few seconds.';ls.set('voice-try','1');
@@ -259,33 +266,32 @@ let getting=null;
 async function getVoice(){
   if(getting){getting.abort();return}const g=getting=new AbortController,mb=A.SIZE/1e6;$('vb').hidden=false;$('vp').textContent='Keep the app open while it downloads.';
   const show=f=>{$('vb').firstChild.style.width=100*f+'%';$('vd').textContent=`Cancel (${Math.round(f*mb)} of ${Math.round(mb)} MB)`};show(0);navigator.storage?.persist?.().catch(()=>{});
-  let bad='';try{await A.download(S.voice,show,g.signal)}catch(e){bad=g.signal.aborted?'Stopped. It will pick up where it left off.':e.name==='QuotaExceededError'?'There isn’t enough free space on this phone.':'The download was interrupted. Tap to pick up where it left off.'}
+  let bad='';try{await A.download(show,g.signal)}catch(e){bad=g.signal.aborted?'Stopped. It will pick up where it left off.':e.name==='QuotaExceededError'?'There isn’t enough free space on this phone.':'The download was interrupted. Tap to pick up where it left off.'}
   getting=null;$('vb').hidden=true;if($('dvoice').open)await voices();if(bad)$('vp').textContent=bad}
 
 /* the ribbon */
 function ribbon(){
   const c=$('stream'),w=c.clientWidth,h=c.clientHeight;if(!w||!cur)return;const d=Math.min(3,devicePixelRatio||1);if(c.width!==w*d|0||c.height!==h*d|0){c.width=w*d;c.height=h*d}
-  const g=c.getContext('2d'),v=cur.rib||Array(72).fill(.4),cs=getComputedStyle(root),N=v.length;g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
-  const X=i=>8+(w-16)*i/(N-1),mid=i=>h/2+Math.sin(i*.42)*h*.09,A=h*.34,f=Math.max(0,Math.min(1,cur.pos/Math.max(1,(cur.done?cur.W.length:Math.max(cur.W.length,places.get(pkey(cur.id))?.n||0))-1))),px=8+(w-16)*f;
+  const g=c.getContext('2d'),[a,z]=span(cur),key=a+'-'+z;if(cur.done&&cur.ribOf!==key){cur.ribOf=key;cur.rib=measure(cur,a,z)}const v=cur.rib||Array(72).fill(.4),cs=getComputedStyle(root),N=v.length;g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
+  const X=i=>8+(w-16)*i/(N-1),mid=i=>h/2+Math.sin(i*.42)*h*.09,A=h*.34,f=Math.max(0,Math.min(1,(cur.pos-a)/Math.max(1,z-1-a))),px=8+(w-16)*f;
   g.beginPath();g.moveTo(X(0),mid(0)-v[0]*A);for(let i=1;i<N;i++){const a=(X(i-1)+X(i))/2;g.bezierCurveTo(a,mid(i-1)-v[i-1]*A,a,mid(i)-v[i]*A,X(i),mid(i)-v[i]*A)}
   for(let i=N-1;i>=0;i--){if(i===N-1){g.lineTo(X(i),mid(i)+v[i]*A);continue}const a=(X(i+1)+X(i))/2;g.bezierCurveTo(a,mid(i+1)+v[i+1]*A,a,mid(i)+v[i]*A,X(i),mid(i)+v[i]*A)}g.closePath();
   g.save();g.clip();g.fillStyle=pick('--line');g.fillRect(0,0,w,h);g.fillStyle=pick('--blue');g.fillRect(0,0,px,h);
-  const T=cur.done?cur.chapters.filter(x=>x.i>0&&!/^\u2003/.test(x.t)):[];if(T.length<=60){g.fillStyle=pick('--bg');for(const x of T)g.fillRect(8+(w-16)*x.i/Math.max(1,cur.W.length-1)-1,0,2,h)}g.restore();
+  g.restore();
   g.fillStyle=pick('--ink');g.beginPath();g.roundRect(px-2,2,4,h-4,2);g.fill()}
 const probe=document.createElement('i');probe.style.display='none';document.body.append(probe);
 const pick=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
-let drag=false;const seek=e=>{const q=$('stream').getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-q.left-8)/(q.width-16)));go(pstart0(Math.round(f*last())))};
-const pstart0=i=>sstart(i);
+let drag=false;const seek=e=>{const q=$('stream').getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-q.left-8)/(q.width-16)));[a,z]=span(cur);go(Math.max(a,sstart(a+Math.round(f*(z-1-a)))))};
 $('stream').onpointerdown=e=>{if(!cur?.done)return;stop();drag=true;$('stream').setPointerCapture(e.pointerId);seek(e)};
 $('stream').onpointermove=e=>{if(drag)seek(e)};$('stream').onpointerup=$('stream').onpointercancel=()=>drag=false;
-$('stream').onkeydown=e=>{const k={ArrowLeft:-.01,ArrowRight:.01,PageDown:-.1,PageUp:.1}[e.key];if(k){e.preventDefault();e.stopPropagation();go(cur.pos+Math.round(k*last()))}};
+$('stream').onkeydown=e=>{const k={ArrowLeft:-.01,ArrowRight:.01,PageDown:-.1,PageUp:.1}[e.key];if(k){e.preventDefault();e.stopPropagation();const[a,z]=span(cur);go(Math.max(a,Math.min(z-1,cur.pos+Math.round(k*(z-a)))))}};
 
 /* touch: tap to pause, hold to slow, tap a word to read from it */
 let P=null;
-$('view').addEventListener('pointerdown',e=>{if(e.button)return;P={x:e.clientX,y:e.clientY,was:!!playing,t:setTimeout(()=>{if(playing){slow=true;setRate();pill('Slower')}},260)}});
+$('view').addEventListener('pointerdown',e=>{if(e.button)return;P={x:e.clientX,y:e.clientY,was:!!playing,t:setTimeout(()=>{if(playing){slow=true;respeed(0);pill('Slower')}},260)}});
 $('view').addEventListener('pointermove',e=>{if(P&&!slow&&Math.hypot(e.clientX-P.x,e.clientY-P.y)>12){clearTimeout(P.t);if(P.was&&S.mode!=='focus')stop();P.moved=true}});
-const lift=e=>{if(!P)return;const p=P;P=null;clearTimeout(p.t);if(slow){slow=false;setRate();pill('');return}if(e.type==='pointercancel'){if(p.was&&S.mode!=='focus')stop();return}if(p.moved)return;
-  if(p.was)return stop();const d=e.target.dataset?.i;if(S.mode!=="focus"&&d!=null){const i=+d;cur.free=i;let f=i+1;while(f<cur.W.length&&!cur.P.has(f))f++;cur.freeTo=f;tapped=i;go(i);start(500)}else if(S.mode==='focus')start()};
+const lift=e=>{if(!P)return;const p=P;P=null;clearTimeout(p.t);if(slow){slow=false;respeed(0);pill('');return}if(e.type==='pointercancel'){if(p.was&&S.mode!=='focus')stop();return}if(p.moved)return;
+  if(p.was)return stop();const d=e.target.dataset?.i;if(S.mode!=="focus"&&d!=null){const i=+d;tapped=i;go(i);start(500)}else if(S.mode==='focus')start()};
 $('view').addEventListener('pointerup',lift);$('view').addEventListener('pointercancel',lift);$('view').addEventListener('contextmenu',e=>e.preventDefault());
 $('view').addEventListener('wheel',()=>{if(playing&&S.mode!=='focus')stop()},{passive:true});
 $('page').addEventListener('scroll',()=>{if(playing||!R)return;const p=$('page');if(p.scrollTop<300&&R.from>0)earlier();else if(p.scrollTop+p.clientHeight*2>p.scrollHeight)grow(R.to)},{passive:true});
@@ -317,7 +323,7 @@ $('usep').onclick=async()=>{const t=$('paste').value.trim();if(!t)return;$('past
 $('add').onclick=()=>$('file').click();$('file').onchange=e=>{const f=[...e.target.files];e.target.value='';openFiles(f)};
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();openFiles([...e.dataTransfer.files])});
 addEventListener('keydown',e=>{if($('read').hidden||document.querySelector('dialog[open]')||e.metaKey||e.ctrlKey||e.key===' '&&e.target.matches('button'))return;
-  const k={' ':()=>playing?stop():start(),ArrowLeft:()=>hop(-1),ArrowRight:()=>hop(1),ArrowUp:()=>speed(pace()+stepBy()),ArrowDown:()=>speed(pace()-stepBy()),v:()=>$('ear').click(),'[':()=>chapter(-1),']':()=>chapter(1),c:contents,1:()=>$('modes').children[0].click(),2:()=>$('modes').children[1].click(),3:()=>$('modes').children[2].click(),Escape:leave}[e.key];if(k){e.preventDefault();k()}});
+  const k={' ':()=>playing?stop():start(),ArrowLeft:()=>hop(-1),ArrowRight:()=>hop(1),ArrowUp:()=>speed(pace()+stepBy()),ArrowDown:()=>speed(pace()-stepBy()),v:()=>$('ear').click(),'[':()=>chapter(-1),']':()=>chapter(1),c:contents,1:()=>$('modes').children[0].click(),2:()=>$('modes').children[1].click(),Escape:leave}[e.key];if(k){e.preventDefault();k()}});
 addEventListener('pagehide',()=>note(cur));addEventListener('visibilitychange',()=>{if(document.hidden){stop();save()}});
 new ResizeObserver(()=>{if(!$('read').hidden&&cur&&!playing){R&&S.mode!=='focus'?light(cur.pos,true):draw()}ribbon()}).observe($('view'));
 const darkQ=matchMedia('(prefers-color-scheme:dark)');darkQ.addEventListener('change',()=>{ribbon();tint();shelf()});
@@ -351,7 +357,7 @@ async function shelf(){
   const open=m=>m.away&&!busy.size?$('file').click():openSaved(m.id);
   const f=L.find(m=>!m.away);$('nt').textContent=f?f.name:'Choose how closely to read';
   if(f){const v=(f.n-(f.p?.pos??f.pos))/pace(),h=v/60|0;$('np').textContent=`${pc(f)}% read. ${h?`About ${h} h ${Math.round(v%60)} min left`:`About ${Math.max(1,Math.round(v))} min left`} ${S.von?'read aloud':'at'} ${S.von?'at '+S.vw:S.wpm} words a minute.`;$('ng').textContent='Keep reading';$('ng').onclick=()=>open(f)}
-  else{$('np').textContent='Skim it, flow through it, or focus on one word at a time. Add a PDF or EPUB, or try the two-minute tour.';$('ng').textContent='Take the tour';$('ng').onclick=()=>enter(demo())}
+  else{$('np').textContent='Follow a light down the page, or focus on one word at a time. Add a PDF or EPUB, or try the two-minute tour.';$('ng').textContent='Take the tour';$('ng').onclick=()=>enter(demo())}
   $('edit').hidden=!L.length;
   $('shelf').replaceChildren(...L.map(m=>{const l=document.createElement('li'),o=document.createElement('button'),c=document.createElement('span'),t=document.createElement('b'),i=document.createElement('i'),s=document.createElement('small'),x=document.createElement('button');
     o.className='open';c.className='cover';c.style.display='block';c.innerHTML=art(m.name);t.textContent=m.name;i.style.width=pc(m)+'%';c.append(t,i);s.textContent=m.away?'Place saved. Tap to add the file again.':pc(m)>=99?'Finished':`${pc(m)}% read`;o.append(c,s);o.onclick=()=>open(m);
@@ -366,5 +372,6 @@ del('sample');places.delete('sample');keepP();
 if(location.hash)history.replaceState(null,'',location.pathname);
 if(ls.get('voice-try')==='1'){ls.set('voice-try','');S.von=false;keepS();setTimeout(()=>say('The natural voice closed the app last time, so read aloud is off. The phone’s own voice should work.'),600)}
 look();speed(pace());ear();ui();shelf();seaOn();
-import('./voice/voice.js').then(m=>{A=m;if(S.von)speed(S.vw)}).catch(()=>{});
+window.caches?.delete('read-voice-1').catch(()=>{}); // the first natural voice, 140 MB
+import('./voice/voice.js').then(async m=>{A=m;if(!m.VOICES[S.voice])S.voice='jasper';if(S.eng==='natural'&&!await m.ready()){S.eng='';S.von=false;ear()}keepS();speed(pace())}).catch(()=>{});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

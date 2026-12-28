@@ -1,7 +1,7 @@
 {
   "name": "Read",
   "short_name": "Read",
-  "description": "Skim, flow or focus through your books",
+  "description": "Read your books at a pace you choose",
   "id": "./", "start_url": "./", "scope": "./",
   "display": "standalone",
   "background_color": "#1a5cff", "theme_color": "#1a5cff",

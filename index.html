@@ -7,7 +7,7 @@
 <style>
 @font-face{font-family:Literata;src:url(lib/literata.woff2) format("woff2");font-weight:200 900;font-display:swap}
 @font-face{font-family:"Instrument Sans";src:url(lib/instrument.woff2) format("woff2");font-weight:400 700;font-display:swap}
-:root{color-scheme:light dark;--bg:light-dark(#fff,#000);--ink:light-dark(#0b0d14,#eef1fb);--dim:light-dark(#5d6474,#8d95a8);--off:light-dark(#6c7384,#6f778a);--line:light-dark(#dfe3ee,#232837);--blue:light-dark(#1a5cff,#5b94ff);--glow:light-dark(#cfdeff,#143a86);--field:light-dark(#1a5cff,#02040b);--on:#fff;--sheet:light-dark(#fff,#0c0f18)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#000);--ink:light-dark(#0b0d14,#eef1fb);--dim:light-dark(#5d6474,#8d95a8);--line:light-dark(#dfe3ee,#232837);--blue:light-dark(#1a5cff,#5b94ff);--glow:light-dark(#cfdeff,#143a86);--field:light-dark(#1a5cff,#02040b);--on:#fff;--sheet:light-dark(#fff,#0c0f18)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
@@ -75,7 +75,6 @@ svg{display:block}[hidden]{display:none!important}
 #text p{margin:0 0 1em;color:var(--dim);transition:color .3s}#text .h{font-size:1.22em;line-height:1.25;font-weight:600;margin:1.5em 0 .7em;color:var(--ink)}
 #text .s{transition:color .25s}#text .s.on{color:var(--ink)}
 .rest{color:var(--ink)}.rest #text p{color:var(--ink)}
-.skim #text .k{color:var(--off)}.skim #text .o{color:var(--ink)}
 #beam{position:absolute;left:0;top:0;border-radius:.3em;background:var(--glow);z-index:-1;transition:transform .13s cubic-bezier(.3,.7,.3,1),width .13s,opacity .3s}#beam.cut{transition:none}
 #text{z-index:0}
 #one{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;cursor:pointer}
@@ -98,7 +97,7 @@ svg{display:block}[hidden]{display:none!important}
 #ctl .side button{display:grid;place-items:center;width:44px}
 #go{width:68px;height:68px;border-radius:50%;background:var(--blue);color:light-dark(#fff,#00102e);display:grid;place-items:center}
 #rate{width:auto!important;min-width:60px;line-height:1.1;font-weight:600;font-size:22px;font-variant-numeric:tabular-nums}#rate small{display:block;font-size:13px;font-weight:500;color:var(--dim)}
-#modes{display:grid;grid-template-columns:repeat(3,1fr);background:var(--line);border-radius:99px;padding:4px;margin-top:14px}
+#modes{display:grid;grid-template-columns:repeat(2,1fr);background:var(--line);border-radius:99px;padding:4px;margin-top:14px}
 #modes button{border-radius:99px;font-weight:600;min-height:44px;color:var(--dim)}#modes [aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 4px #0003}
 .run #top{opacity:.18}.run #dock{opacity:.3}
 @media(hover:hover){.run #top:hover,.run #dock:hover{opacity:1}}.run #dock:has(:focus-visible){opacity:1}
@@ -113,7 +112,7 @@ svg{display:block}[hidden]{display:none!important}
 <div id="ctl"><div class="side"><button id="back" aria-label="Back a sentence"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6"/></svg></button><button id="fwd" aria-label="Skip a sentence"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6"/></svg></button></div>
 <button id="go" aria-label="Play"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path id="gi" d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.9-6.8a.8.8 0 0 0 0-1.4L9.2 4.5a.8.8 0 0 0-1.2.7z"/></svg></button>
 <div class="side"><button id="dn" aria-label="Slower"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button><button id="rate" aria-label="Speed"></button><button id="up" aria-label="Faster"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button></div></div>
-<div id="modes" role="group" aria-label="Way of reading"><button data-m="skim">Skim</button><button data-m="flow">Flow</button><button data-m="focus">Focus</button></div></div>
+<div id="modes" role="group" aria-label="Way of reading"><button data-m="flow">Flow</button><button data-m="focus">Focus</button></div></div>
 </main>
 
 <style>
@@ -144,20 +143,19 @@ dialog h2{font-size:26px;margin-bottom:14px}
 <div class="set">Read aloud <button class="text" id="vset">Choose a voice</button></div>
 <label class="set">Pause between sentences <input type="checkbox" id="breath"></label>
 <label class="set">Skip citations <input type="checkbox" id="cite"></label>
-<p style="color:var(--dim);margin:14px 0 0">While it plays, tap to pause. Press and hold to slow down for a hard part. In Skim and Flow, tap any word to read from there.</p>
+<p style="color:var(--dim);margin:14px 0 0">While it plays, tap to pause. Press and hold to slow down for a hard part. In Flow, tap any word to read from there.</p>
 <button class="pill close">Done</button></dialog>
 <dialog id="dtoc" aria-labelledby="h2a"><h2 id="h2a" tabindex="-1" autofocus>Chapters</h2><label id="pgl" class="set"><span id="pgt"></span> <input id="pg" type="number" min="1" inputmode="numeric"></label><label id="ff" class="set">Find <input id="find" type="search" autocomplete="off"></label><p id="none"></p><ol id="toc"></ol><button class="pill close">Done</button></dialog>
 <dialog id="dspd" aria-labelledby="h3a"><h2 id="h3a">Speed</h2><div id="sv"></div><input type="range" id="sr" min="100" max="900" step="25" aria-label="Words a minute"><div id="scale"><span style="left:0">100</span><span style="left:31.25%;transform:translateX(-50%);color:var(--blue);font-weight:600">350</span><span style="right:0">900</span></div>
 <p id="sn"></p><button class="pill close">Done</button></dialog>
 <dialog id="dvoice" aria-labelledby="h6a"><h2 id="h6a" tabindex="-1" autofocus>Read aloud</h2>
 <h3>Natural voice</h3><p id="vp" role="status"></p><div id="vb" hidden><i></i></div><button class="pill" id="vd">Download</button><div id="vl" hidden></div><button class="text" id="vx" hidden>Remove download</button>
-<h3>Your phone’s own voice</h3><p>More robotic, but it needs no download and works at any speed.</p><button class="pill" id="vph" aria-pressed="false">Use my phone’s voice</button><p id="vh">Can’t hear it? Turn up the volume, and check that Silent Mode is off.</p>
-<p id="vc">Natural voices: <a href="https://huggingface.co/kyutai/pocket-tts">Pocket TTS by Kyutai</a> (CC BY 4.0), downloaded from Hugging Face.</p>
+<h3>Your phone’s own voice</h3><p>No download needed.</p><button class="pill" id="vph" aria-pressed="false">Use my phone’s voice</button><p id="vh">Can’t hear it? Turn up the volume, and check that Silent Mode is off.</p>
+<p id="vc">Natural voices: <a href="https://github.com/KittenML/KittenTTS">Kitten TTS</a> by KittenML (Apache 2.0). It works out pronunciation with <a href="https://github.com/espeak-ng/espeak-ng">eSpeak NG</a> (GPL 3).</p>
 <button class="pill close">Done</button></dialog>
 <dialog id="dpaste" aria-labelledby="h4a"><h2 id="h4a"><label for="paste">Paste text</label></h2><textarea id="paste"></textarea><button class="pill close" id="usep">Read this</button></dialog>
 <dialog id="why" aria-labelledby="h5a"><h2 id="h5a">What the research says</h2>
-<p>There is no trick that triples reading speed with full understanding. Trained speed readers turn out to be mostly skilled skimmers (<a href="https://journals.sagepub.com/doi/full/10.1177/1529100615623267">Rayner and colleagues, 2016</a>). So this app helps you choose: skim what you can, read what matters.</p>
-<h3>Skim</h3><p>With time for only half a text, people who skimmed all of it remembered the main ideas better than people who read half straight through. Reading part of every paragraph did about as well as skimming. Neither helped with details (<a href="https://purehost.bath.ac.uk/ws/files/354192/Duggan_Payne_JEPA_2009.pdf">Duggan and Payne, 2009</a>). Skim plays the opening of each paragraph and leaves the rest in view.</p>
+<p>There is no trick that triples reading speed with full understanding. Trained speed readers turn out to be mostly skilled skimmers (<a href="https://journals.sagepub.com/doi/full/10.1177/1529100615623267">Rayner and colleagues, 2016</a>). So this app aims for a steady pace you can still follow.</p>
 <h3>Flow</h3><p>When readers couldn’t look back, comprehension fell from about 75% to 50% (Schotter, Tran and Rayner, 2014, in the review above). Flow keeps the whole page in view while a light sets the pace, so you can always glance back.</p>
 <h3>Focus</h3><p>One word at a time. In a study of 209 people, understanding matched normal reading up to 350 words a minute and dropped at 400 and 450 (<a href="https://research.uniroma1.it/en/node/42288">Di Nocera and colleagues, 2018</a>). Short pauses between sentences help it (<a href="https://link.springer.com/article/10.3758/BF03196973">Masson, 1983</a>).</p>
 <h3>Not proven</h3><p>The moving light itself, holding to slow down, and extra time for hyphenated words are design choices. A small study found a moving guide and one-word reading gave similar comprehension (<a href="https://kaikunze.de/papers/pdf/dingler2015assessment.pdf">Dingler and colleagues, 2015</a>).</p>

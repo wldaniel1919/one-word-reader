@@ -23,11 +23,13 @@ export function speakable(raw){
     .replace(/[^\p{Script=Latin}\d\s'.,;:!?-]/gu,' ');
   t=t.replace(/\s+/g,' ').replace(/ ,/g,',').trim();if(!/[\p{L}\d]/u.test(t))return'';
   return(open?'\u0001':'')+t+(end||(shut?',':''))}
-/* a line of printed words -> what to say, and how long each word should take */
+/* a line of printed words -> what to say. For each printed word: where it starts in that text, how many spoken words come before it, and about how long it takes */
 export function line(words){
-  let text='';const w=[];
-  for(const x of words){if(/^[–—-]+$/.test(x)){if(text&&!/[.,;:!?]$/.test(text))text+=',';w.push(.5);continue}
-    let t=speakable(x),n=0;if(t[0]==='\u0001'){t=t.slice(1);if(text&&!/[.,;:!?]$/.test(text)){text+=',';}}
-    if(t){text+=(text?' ':'')+t;n=t.replace(/[^\p{L}\d]/gu,'').length+2.4*t.split(' ').length}w.push(n)}
-  text=text.replace(/;/g,',').replace(/,+(?=[.!?,])/g,'');if(text&&!/[.!?]$/.test(text))text=text.replace(/[,:]$/,'')+'.';
-  if(text)text=text[0].toUpperCase()+text.slice(1);return{text,w}}
+  let text='',said=0;const w=[],c=[],k=[];
+  for(const x of words){
+    if(/^[–—-]+$/.test(x)){if(text&&!/[.,;:!?]$/.test(text))text+=',';c.push(text.length);k.push(said);w.push(.5);continue}
+    let t=speakable(x).replace(/;/g,',').replace(/,+(?=[.!?,])/g,''),n=0;if(t[0]==='\u0001'){t=t.slice(1);if(text&&!/[.,;:!?]$/.test(text))text+=','}
+    c.push(text.length+(text?1:0));k.push(said);
+    if(t){text+=(text?' ':'')+t;const m=t.split(' ').length;said+=m;n=t.replace(/[^\p{L}\d]/gu,'').length+2.4*m}w.push(n)}
+  if(text&&!/[.!?]$/.test(text))text=text.replace(/[,:]$/,'')+'.';
+  if(text)text=text[0].toUpperCase()+text.slice(1);return{text,w,c,k}}

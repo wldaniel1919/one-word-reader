@@ -6,25 +6,24 @@
 
 **https://wldaniel1919.github.io/one-word-reader/**
 
-Skim, flow or focus through your PDFs and EPUBs. No account, and it works offline.
+Read your PDFs and EPUBs at a pace you choose. No account, and it works offline.
 
-[![The shelf, the reading page and the chapter list](screenshot.png)](https://wldaniel1919.github.io/one-word-reader/)
+[![The shelf, Flow and Focus](screenshot.png)](https://wldaniel1919.github.io/one-word-reader/)
 
 </div>
 
-## Three ways to read
+## Two ways to read
 
-- **Skim** plays the opening of each paragraph and leaves the rest in view
 - **Flow** keeps the whole page in view while a light sets the pace
 - **Focus** shows one word at a time
 
-Tap to pause. Press and hold to slow down. In Skim and Flow, tap any word to read from there.
+Tap to pause. Press and hold to slow down. In Flow, tap any word to read from there.
 
-Move between chapters with the bar under the ribbon. If a book has no contents list, the app looks for chapter headings itself.
+Drag the ribbon to move within the chapter you're in, and use the bar under it to change chapters. If a book has no contents list, the app looks for chapter headings itself. A long book with no chapters is split into even parts.
 
 ## Read aloud
 
-Tap the speaker. A natural voice is made on your device after one 140 MB download, at 110 to 400 words a minute, with the words following along. Your device's own voice also works, with no download.
+Tap the speaker. A natural voice is made on your device after one 41 MB download, or you can use your device's own voice with no download. Both are timed to match the words a minute shown, and the words follow along.
 
 ## Put it on your phone
 
@@ -38,7 +37,7 @@ PDF, EPUB, TXT, Markdown and HTML. It can't read copy-protected books, Kindle fi
 
 ## Privacy
 
-Books, your place and your settings are stored in your own browser. Nothing is uploaded, and nothing else is recorded. Speech is made on the device. The voice download comes from Hugging Face.
+Books, your place and your settings are stored in your own browser. Nothing is uploaded, and nothing else is recorded. Speech is made on the device.
 
 ## How it's built
 
@@ -46,4 +45,4 @@ A static web app with no build step. `app.js` is the interface, `engine.js` read
 
 ## Credits
 
-Natural voices use [Pocket TTS](https://huggingface.co/kyutai/pocket-tts) by Kyutai (CC BY 4.0) in KevinAHM's [ONNX version](https://huggingface.co/KevinAHM/pocket-tts-onnx) (CC BY 4.0). `voice/worker.js` is adapted from their [web demo](https://huggingface.co/spaces/KevinAHM/pocket-tts-web) (Apache 2.0). Changes: `voice/main.onnx` is the language model's graph rewritten to keep only the state it needs, with the original weights, and the voice files are stored at half precision. Voices: Alba by Alba MacKenna (CC BY 4.0); Azelma, Eponine and Fantine from the [VCTK corpus](https://datashare.ed.ac.uk/handle/10283/3443) (CC BY 4.0); Javert and Marius from the [Unmute Voice Donation Project](https://unmute.sh/voice-donation) (CC0). It runs on [ONNX Runtime Web](https://onnxruntime.ai) (MIT). Speech is computer-generated and isn't a recording of these people.
+Natural voices use [Kitten TTS Nano 0.8](https://huggingface.co/KittenML/kitten-tts-nano-0.8-fp32) by KittenML (Apache 2.0). Changes: the weights and four of its voices are stored at half precision in `voice/kitten.onnx` and `voice/voices.bin`. Pronunciation comes from [phonemizer.js](https://github.com/xenova/phonemizer.js) (Apache 2.0), which contains [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL 3). It runs on [ONNX Runtime Web](https://onnxruntime.ai) (MIT). Licenses are in `voice/`. Speech is computer-generated.
