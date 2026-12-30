@@ -94,12 +94,22 @@ function chapter(d){
   else{const s=k<0?0:L[k].i;if(b.pos-s>25)return go(s);let j=k-1;while(j>=0&&L[j].i>=s)j--;go(j>=0?L[j].i:0)}}
 
 /* opening books */
-async function openFiles(fs){for(const[i,f]of[...fs].entries())await openFile(f,i>0)}
+/* one file opens straight away; several are added one after another while you stay on the shelf */
+const line=[];let adding=false;
+async function openFiles(fs){
+  fs=[...fs];if(!adding&&fs.length<2)return fs[0]&&openFile(fs[0]);
+  line.push(...fs);if(adding)return;adding=true;if(!$('read').hidden)leave();
+  let n=0,added=0,had=0,lock=null;const bad=[];try{lock=await navigator.wakeLock?.request('screen')}catch{}
+  while(line.length){const f=line.shift();n++;$('msg').hidden=false;$('msg').textContent=`Adding ${n} of ${n+line.length}: ${f.name.replace(/\.[^.]+$/,'')}. Keep Read open.`;
+    const k=pkey(f.name+'|'+f.size),fresh=!places.has(k),q=await openFile(f,true),o=places.get(k);if(fresh&&o&&!o.pos)o.at=1e6-n; // new books go below the ones being read
+    if(q===true)had++;else if(q)bad.push(q);else if(mem.text.has(f.name+'|'+f.size))bad.push(`${f.name}: there wasn’t room to store it.`);else added++}
+  adding=false;keepP();shelf();lock?.release().catch(()=>{});
+  const t=[`${added} added.`];if(had)t.push(`${had} already on your shelf.`);if(bad.length)t.push(`${bad.length} couldn’t be added:`);$('msg').hidden=false;$('msg').textContent=[t.join(' '),...bad].join('\n')}
 async function openFile(f,quiet){
-  const ext=f.name.split('.').pop().toLowerCase(),id=f.name+'|'+f.size;say('');
-  if(/^(mobi|azw\d?|kfx|prc)$/.test(ext))return say('Kindle files can’t be opened here. Convert a copy-protection-free book to EPUB first.');
+  let bad;const ext=f.name.split('.').pop().toLowerCase(),id=f.name+'|'+f.size;if(!quiet)say('');
+  if(/^(mobi|azw\d?|kfx|prc)$/.test(ext)){const t='Kindle files can’t be opened here. Convert a copy-protection-free book to EPUB first.';return quiet?`${f.name}: ${t}`:say(t)}
   if(busy.has(id))return quiet||enter(busy.get(id));
-  if(await get('text',id)&&(quiet||await openSaved(id)))return;
+  if(await get('text',id)&&(quiet||await openSaved(id)))return quiet;
   const b=make(id,f.name.replace(/\.[^.]+$/,''));b.prog='Opening';busy.set(id,b);aim(b);if(!quiet)enter(b);
   try{
     const sig=new TextDecoder('latin1').decode(await f.slice(0,1024).arrayBuffer());
@@ -109,8 +119,8 @@ async function openFile(f,quiet){
     else throw Error('That file type isn’t supported. Use PDF, EPUB, TXT, Markdown or HTML.');
     if(!b.W.length||b.warn==='scan')throw Error('No text was found. If this is a scan, run it through OCR first.');
     await finish(b);
-  }catch(e){b.gone=true;if(cur===b){stop();cur=null;leave()}say(`${b.name}: ${e.message}`)}
-  busy.delete(id);shelf()}
+  }catch(e){b.gone=true;if(cur===b){stop();cur=null;leave()}bad=`${b.name}: ${e.message}`;if(!quiet)say(bad)}
+  busy.delete(id);shelf();return bad}
 async function finish(b){
   b.done=true;b.prog='';average(b);if(b.want!=null){b.pos=Math.min(b.want,b.W.length-1);b.want=null;b.saw=b.pos}
   prep(b);note(b,true);navigator.storage?.persist?.().catch(()=>{});
