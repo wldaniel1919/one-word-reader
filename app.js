@@ -15,7 +15,8 @@ try{Object.assign(S,JSON.parse(ls.get('read-prefs')||ls.get('slip-prefs')))}catc
 if(S.mode!=='focus')S.mode='flow';
 const keepS=()=>ls.set('read-prefs',JSON.stringify(S));
 const places=new Map(Object.entries((()=>{try{return JSON.parse(ls.get('ow-places'))||{}}catch{return{}}})()));
-const pkey=id=>/^(sample$|paste\|)/.test(id)?id:'f'+id.slice(id.lastIndexOf('|')+1),isFile=k=>/^f\d+$/.test(k);
+// a place goes with the file's size, so a renamed file keeps it; two books of the same size are told apart by name
+const pkey=id=>{if(/^(sample$|paste\|)/.test(id))return id;const i=id.lastIndexOf('|'),k='f'+id.slice(i+1),own=k+'|'+id.slice(0,i);return places.has(own)?own:k},isFile=k=>/^f\d+(\||$)/.test(k);
 const keepP=()=>ls.set('ow-places',JSON.stringify(Object.fromEntries(places)));
 function note(b,force){
   if(!b||b.demo||b.gone||b.want!=null||!b.W.length||(!force&&b.pos===b.saw))return;
@@ -110,6 +111,7 @@ async function openFile(f,quiet){
   if(/^(mobi|azw\d?|kfx|prc)$/.test(ext)){const t='Kindle files can’t be opened here. Convert a copy-protection-free book to EPUB first.';return quiet?`${f.name}: ${t}`:say(t)}
   if(busy.has(id))return quiet||enter(busy.get(id));
   if(await get('text',id)&&(quiet||await openSaved(id)))return quiet;
+  if([...busy.keys(),...(await all()).map(m=>m.id)].some(x=>x!==id&&x.endsWith('|'+f.size)))places.has(pkey(id))&&pkey(id)==='f'+f.size&&places.set(`f${f.size}|${f.name}`,{pos:0,n:0,name:f.name,at:quiet?1:Date.now()});
   const b=make(id,f.name.replace(/\.[^.]+$/,''));b.prog='Opening';busy.set(id,b);aim(b);if(!quiet)enter(b);
   try{
     const sig=new TextDecoder('latin1').decode(await f.slice(0,1024).arrayBuffer());
@@ -224,15 +226,22 @@ const most=()=>S.von?S.eng==='phone'?500:400:900;
 const pill=t=>{$('slow').textContent=t||'Slower';$('read').classList.toggle('easing',!!t)};
 const heard={
   pos(l,j){if(playing!=='voice'||seeking||!l.idx)return;if(!l.seen){l.seen=1;pill(slow?'Slower':'')}
-    if(l.j!==j||cur.pos!==l.idx[j]){l.j=j;cur.pos=l.idx[j];S.mode==='focus'?focusWord(cur.pos):light(cur.pos)}
-    const now=performance.now();if(now-tick>250){tick=now;label();ribbon();feed()}if(now-savedAt>4000)save()},
+    if(l.j!==j||cur.pos!==l.idx[j]){l.j=j;cur.pos=l.idx[j];if(document.hidden)0;else S.mode==='focus'?focusWord(cur.pos):light(cur.pos)}
+    const now=performance.now();if(now-tick>250){tick=now;if(!document.hidden){label();ribbon()}controls();feed()}if(now-savedAt>4000)save()},
   made(l){if(l.error){if(playing==='voice'&&(bad=(bad||0)+1)>2){bad=0;stop();tk=null;say('The voice ran into a problem. Tap play to try again.')}return feed()}bad=0;feed()},
   more(){if(!tk||tk.sample)return false;feed();return V.waiting()>0||!!V.cur||!cur.done||V.lines?.length>V.at},
   finished(){if(tk?.sample){tk=null;V.pause();return}if(playing==='voice'){cur.pos=last();stop();tk=null}},
   wait(on){if(playing==='voice')pill(on?'Making speech':'')},
   silent(){const t='Your phone didn’t start speaking. Close Read fully, open it again and try once more.';if($('dvoice').open)$('vh').textContent=t;else{stop();tk=null;say('Your phone didn’t start speaking. Close Read and try again.')}},
-  stopped(){stop()}};
+  stopped(){stop()},playing(){controls(true)}};
 function voiceOf(){if(V&&Vk===S.eng)return V;const old=V;old?.clear();Vk=S.eng;V=S.eng==='natural'?new A.Voice(heard):new A.Phone(heard);V.unlock();old?.drop();tk=null;return V}
+/* lock screen: what is playing, and its buttons. iPhones want the buttons set again each time the sound starts */
+let shown='';
+function controls(now){
+  const m=navigator.mediaSession;if(!m||Vk!=='natural'||!tk||tk.sample||playing!=='voice')return;const L=chaps(cur),k=at(cur,L),c=k<0?'':L[k].t.trim(),key=cur.id+c;if(!now&&key===shown)return;shown=key;
+  try{m.metadata=new MediaMetadata({title:cur.name,artist:c||'Read',artwork:[{src:new URL('icons/icon-512.png',location.href).href,sizes:'512x512',type:'image/png'}]});m.playbackState='playing';
+    const set=(a,f)=>{try{m.setActionHandler(a,f)}catch{}};set('play',()=>start());set('pause',()=>stop());set('previoustrack',()=>$('back').click());set('nexttrack',()=>$('fwd').click());set('seekbackward',null);set('seekforward',null);set('seekto',null);
+    const[a,z]=span(cur),w=60/S.vw;m.setPositionState({duration:Math.max(1,(z-a)*w),position:Math.max(0,Math.min(z-a,cur.pos-a))*w,playbackRate:1})}catch{}}
 /* the next stretch to say: a sentence or so, never across a paragraph */
 function nextLine(){
   const b=cur,W=b.W,n=W.length;
@@ -243,7 +252,7 @@ function nextLine(){
     tk.next=i;const q=A.line(idx.map(k=>W[k]));if(!q.text)continue;tk.first=false;
     const cum=[];let t=0;for(const w of q.w){cum.push(t);t+=w}
     return{id:++vi,text:q.text,c:q.c,k:q.k,idx,cum,tot:Math.max(1,t),gap:brk?(S.breath?.45:.2):(S.breath?.16:.06)}}}
-function feed(){if(!tk||tk.sample||!V||playing!=='voice'||Vk==='natural'&&!V.up)return;let k=4;while(k--&&V.waiting()<3&&V.ahead()<45){const l=nextLine();if(!l)break;V.add(l,S.voice)}}
+function feed(){if(!tk||tk.sample||!V||playing!=='voice'||Vk==='natural'&&!V.up)return;let k=4;while(k--&&V.waiting()<3&&V.ahead()<(Vk==='natural'?150:45)){const l=nextLine();if(!l)break;V.add(l,S.voice)}}
 function speakFrom(i){
   const me=tk={b:cur,next:i,first:true,voice:S.voice};V.clear();setRate();const go=()=>{if(tk!==me||playing!=='voice')return;feed();V.play()};
   if(Vk!=='natural'||V.up)return go();
@@ -256,13 +265,13 @@ function talk(){
   if(same&&(tk.pos===cur.pos||hopTo(cur.pos)))return V.play();
   const s=sstart(cur.pos);speakFrom(tapped===cur.pos||cur.pos-s>14?cur.pos:s);tapped=-1}
 let tapped=-1,seeking=false,bad=0;
-function hush(){clearInterval(talk.t);clearTimeout(vt);clearTimeout(rt);seeking=false;V.pause();if(Vk==='natural'&&tk)tk.pos=cur.pos;else tk=null;pill('')}
+function hush(){clearInterval(talk.t);clearTimeout(vt);clearTimeout(rt);seeking=false;V.pause();if(Vk==='natural'&&tk)tk.pos=cur.pos;else tk=null;pill('');try{if(navigator.mediaSession)navigator.mediaSession.playbackState='paused'}catch{}}
 function ear(){const e=$('ear');e.setAttribute('aria-pressed',S.von);e.setAttribute('aria-label',S.von?'Read aloud is on':'Read aloud')}
 function aloud(on){const p=playing;stop();S.von=on;keepS();ear();speed(pace());if(on||p)start(400)}
 async function voices(){
   sheet('dvoice');if(!A)try{A=await import('./voice/voice.js')}catch{return $('vp').textContent='Connect to the internet once to set this up.'}
   const have=await A.ready(),mb=Math.round(A.SIZE/1e6);$('vl').hidden=$('vx').hidden=!have;$('vd').hidden=have;if(!getting)$('vd').textContent=`Download (${mb} MB)`;
-  if(!getting)$('vp').textContent=have?'Made on your phone, so nothing you read is sent anywhere. Tap a voice to hear it and use it.':'Smoother than most built-in voices. It needs one download and then works offline. The speech is made on your phone, so nothing you read is sent anywhere.';
+  if(!getting)$('vp').textContent=have?'Made on your phone, so nothing you read is sent anywhere. These keep reading when you lock your phone or switch apps. Tap one to hear it and use it.':'Smoother than most built-in voices, and it keeps reading when you lock your phone or switch apps. It needs one download and then works offline. The speech is made on your phone, so nothing you read is sent anywhere.';
   $('vl').replaceChildren(...Object.entries(A.VOICES).map(([k,[n,d]])=>{const q=document.createElement('button'),t=document.createElement('span'),m=document.createElement('small');t.textContent=n;m.textContent=d;q.append(t,m);q.setAttribute('aria-pressed',S.eng==='natural'&&S.voice===k);q.onclick=()=>pickVoice(k);return q}));
   $('vph').hidden=!A.Phone.ok();$('vph').setAttribute('aria-pressed',S.eng==='phone')}
 function pickVoice(k){
@@ -334,7 +343,7 @@ $('add').onclick=()=>$('file').click();$('file').onchange=e=>{const f=[...e.targ
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();openFiles([...e.dataTransfer.files])});
 addEventListener('keydown',e=>{if($('read').hidden||document.querySelector('dialog[open]')||e.metaKey||e.ctrlKey||e.key===' '&&e.target.matches('button'))return;
   const k={' ':()=>playing?stop():start(),ArrowLeft:()=>hop(-1),ArrowRight:()=>hop(1),ArrowUp:()=>speed(pace()+stepBy()),ArrowDown:()=>speed(pace()-stepBy()),v:()=>$('ear').click(),'[':()=>chapter(-1),']':()=>chapter(1),c:contents,1:()=>$('modes').children[0].click(),2:()=>$('modes').children[1].click(),Escape:leave}[e.key];if(k){e.preventDefault();k()}});
-addEventListener('pagehide',()=>note(cur));addEventListener('visibilitychange',()=>{if(document.hidden){stop();save()}});
+addEventListener('pagehide',()=>note(cur));addEventListener('visibilitychange',()=>{if(document.hidden){if(!(playing==='voice'&&Vk==='natural'))stop();save()}else if(playing==='voice'){S.mode==='focus'?focusWord(cur.pos):light(cur.pos);label();ribbon();navigator.wakeLock?.request('screen').then(l=>playing?wl=l:l.release()).catch(()=>{})}});
 new ResizeObserver(()=>{if(!$('read').hidden&&cur&&!playing){R&&S.mode!=='focus'?light(cur.pos,true):draw()}ribbon()}).observe($('view'));
 const darkQ=matchMedia('(prefers-color-scheme:dark)');darkQ.addEventListener('change',()=>{ribbon();tint();shelf()});
 const isDark=()=>S.theme==='dark'||S.theme==='auto'&&darkQ.matches;

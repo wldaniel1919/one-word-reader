@@ -16,22 +16,6 @@ export async function download(progress,signal){
       const b=new Blob(parts);if(b.size!==n)throw Error('incomplete');await c.put(HERE+f,new Response(b,{headers:{'content-type':'application/octet-stream','content-length':b.size}}))}
     done+=n;progress(done/SIZE)}}
 
-/* time-stretch by overlapping matched slices (WSOLA) */
-export class Stretch{
-  constructor(){this.H=360;this.S=200;this.win=Float32Array.from({length:720},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/720));this.reset()}
-  reset(){this.buf=new Float32Array(0);this.pos=0;this.prev=-1;this.tail=new Float32Array(this.H)}
-  push(x,rate){
-    const{H,S,win}=this,b=new Float32Array(this.buf.length+x.length);b.set(this.buf);b.set(x,this.buf.length);const out=[];
-    while(this.pos+S+2*H+H<b.length){
-      let at=Math.round(this.pos);
-      if(this.prev>=0){const want=this.prev+H;let best=-1e9,lo=Math.max(0,at-S),hi=at+S;
-        const score=(k,st)=>{let c=0,e=1e-6;for(let i=0;i<H;i+=st){c+=b[want+i]*b[k+i];e+=b[k+i]*b[k+i]}return c/Math.sqrt(e)};
-        for(let k=lo;k<=hi;k+=8){const v=score(k,4);if(v>best){best=v;at=k}}const m=at;best=-1e9;for(let k=Math.max(0,m-7);k<=m+7;k++){const v=score(k,2);if(v>best){best=v;at=k}}}
-      const o=new Float32Array(H);for(let i=0;i<H;i++){o[i]=this.tail[i]+b[at+i]*win[i];this.tail[i]=b[at+H+i]*win[H+i]}
-      out.push(o);this.prev=at;this.pos+=H*rate}
-    const cut=Math.max(0,Math.min(Math.floor(this.pos)-S-1,this.prev));if(cut>0){this.buf=b.slice(cut);this.pos-=cut;this.prev-=cut}else this.buf=b;
-    const r=new Float32Array(out.length*H);out.forEach((o,i)=>r.set(o,i*H));return r}}
-
 /* learns how fast a voice really talks: seconds for each unit of text at normal speed, and how much text there is in a word */
 class Pace{
   constructor(wpm){this.u=60/wpm/7.2;this.n=0;this.t=7.2*80;this.w=80}
@@ -39,15 +23,28 @@ class Pace{
   get wpm(){return 60/(this.u*this.t/this.w)}}
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
-/* The voice made on the device. It stays clear up to a brisk talking speed, so lines are made no faster than that and the rest is done by time-stretching. */
-const FAST=1.2,CURVE=.86;
+/* sound -> a WAV file the browser can play */
+function wav(parts,rate){
+  const n=parts.reduce((a,p)=>a+p.length,0),b=new DataView(new ArrayBuffer(44+2*n)),w=(o,t)=>[...t].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');b.setUint32(4,36+2*n,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,rate,true);b.setUint32(28,2*rate,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,2*n,true);
+  const o=new Int16Array(b.buffer,44);let k=0;for(const p of parts)for(let i=0;i<p.length;i++)o[k++]=Math.max(-1,Math.min(1,p[i]))*32767;
+  return URL.createObjectURL(new Blob([b.buffer],{type:'audio/wav'}))}
+let silent;const quietURL=()=>silent??=wav([new Float32Array(8000)],8000);
+
+/* The voice made on the device. It stays clear up to a brisk talking speed, so lines are made no faster than that and the player speeds up the rest.
+   It plays through one plain audio element, because that is the only kind of sound an iPhone keeps playing once the app is in the background.
+   The element loops and is never left to run out: iPhones close the sound for good when a track ends in the background. Each
+   stretch of speech has silence after it, and the next one is put in during that silence. With nothing ready, it plays silence. */
+const FAST=1.2,CURVE=.86,TAIL=4;
 export class Voice{
-  constructor(on){this.on=on;this.wpm=180;this.speed=0;this.lines=[];this.at=0;this.off=0;this.marks=[];this.src=new Set;this.st=new Stretch;this.run=false;this.wait=false}
+  constructor(on){this.on=on;this.wpm=180;this.speed=0;this.lines=[];this.at=0;this.off=0;this.run=false;this.wait=false;this.seg=null;this.pace=new Pace(180)}
   /* must be called from a tap */
   unlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
-    if(!this.ctx||this.ctx.state==='closed'){const A=window.AudioContext||window.webkitAudioContext;try{this.ctx=new A({sampleRate:RATE,latencyHint:'playback'})}catch{this.ctx=new A}
-      this.ctx.onstatechange=()=>{if(this.run&&this.ctx?.state==='interrupted')this.on.stopped?.()}}
-    if(this.ctx.state!=='running')this.ctx.resume().catch(()=>{})}
+    if(this.el)return;const e=this.el=new Audio;e.loop=true;e.preservesPitch=e.webkitPreservesPitch=true;e.setAttribute('playsinline','');
+    e.ontimeupdate=()=>this.tick();e.onplaying=()=>this.on.playing?.();
+    e.onpause=()=>setTimeout(()=>{if(this.run&&e.paused)this.on.stopped?.()},400); // a call, or headphones pulled out
+    this.put(quietURL())}
+  put(url){const e=this.el;e.src=url;this.last=0;e.play().catch(x=>{if(this.run&&x.name==='NotAllowedError')this.on.stopped?.()})}
   load(){
     return this.loading??=new Promise((ok,no)=>{
       const w=this.w=new Worker(new URL('worker.js',import.meta.url),{type:'module'});w.onerror=()=>{this.drop();no(Error('worker'))};
@@ -55,54 +52,46 @@ export class Voice{
         if(d.t==='ready')ok();if(d.t==='fail'){this.drop();no(Error(d.error))}
         const l=d.t==='line'&&this.lines.find(l=>l.id===d.id);if(!l)return;
         l.pcm=d.pcm;l.n=d.pcm.length;l.words=d.at;l.done=true;l.error=!l.n;const s=l.n/RATE;if(d.took>.1&&s){const g=s/d.took;this.speed=this.speed?.7*this.speed+.3*g:g}
-        if(s)this.pace.see(l,(s+l.gap)*l.sp**CURVE);this.on.made?.(l)};
+        if(s)this.pace.see(l,(s+l.gap)*l.sp**CURVE);this.on.made?.(l);this.tick()};
       w.postMessage({t:'load',store:STORE,here:HERE})})}
-  /* the sound output closes a little later: closing it as the phone's own voice starts can cut that voice off */
-  drop(){this.run=false;clearInterval(this.iv);cancelAnimationFrame(this.raf);this.quiet();this.w?.terminate();this.w=null;this.loading=null;const c=this.ctx;this.ctx=null;if(c){c.onstatechange=null;setTimeout(()=>c.close().catch(()=>{}),4000)}}
-  quiet(){for(const s of this.src){s.onended=null;try{s.stop()}catch{}}this.src.clear();this.marks=[];this.st.reset();this.next=0;this.fresh=true}
+  drop(){this.run=false;clearInterval(this.iv);this.lose();this.el?.pause();this.el=null;this.w?.terminate();this.w=null;this.loading=null}
+  lose(){if(this.seg)URL.revokeObjectURL(this.seg.url);this.seg=null}
+  quiet(){this.lose();if(this.el)this.run?this.put(quietURL()):this.el.pause()}
   clear(){this.w?.postMessage({t:'clear'});this.quiet();this.lines=[];this.at=this.off=0}
   /* l: {id, text, gap: seconds of silence after} */
   add(l,voice){const v=VOICES[voice];if(this.who!==voice){this.who=voice;this.pace=new Pace(v[3])}
     l.sp=clamp((this.wpm/this.pace.wpm)**(1/CURVE),.75,FAST);l.n=0;l.done=false;this.lines.push(l);this.w.postMessage({t:'say',id:l.id,text:l.text,voice:v[2],speed:l.sp})}
-  ahead(){let s=0;for(let i=this.at;i<this.lines.length;i++)s+=this.lines[i].n;return(s-this.off)/RATE}
+  /* seconds of speech ready and not yet heard */
+  ahead(){let s=this.seg?Math.max(0,this.seg.end-this.el.currentTime):0;for(let i=this.at;i<this.lines.length;i++)s+=this.lines[i].n/RATE;return s-this.off/RATE}
   waiting(){return this.lines.slice(this.at).filter(l=>!l.done).length}
   /* where printed word j starts, in samples */
   start(l,j){return Math.round((l.words[l.k?.[j]??0]||0)*RATE)}
   /* move within speech that already exists */
   jump(l,j){const i=this.lines.indexOf(l);if(i<0||!l.n)return false;this.quiet();this.at=i;this.off=Math.min(l.n-1,this.start(l,j));return true}
-  play(){this.unlock();this.run=true;clearInterval(this.iv);this.iv=setInterval(()=>this.fill(),50);this.fill();this.tick()}
-  pause(){this.run=false;clearInterval(this.iv);cancelAnimationFrame(this.raf);this.ctx?.suspend().catch(()=>{})}
-  /* how much to stretch: whatever the line still needs, or a little less while the device is catching up */
+  play(){this.unlock();this.run=true;clearInterval(this.iv);this.iv=setInterval(()=>this.tick(),60);if(this.seg)this.el.play().catch(()=>this.on.stopped?.());else this.next()}
+  pause(){this.run=false;clearInterval(this.iv);this.el?.pause()}
   rate(l){const r=clamp(this.wpm/(this.pace.wpm*l.sp**CURVE),.6,2.3),made=this.lines.at(-1)?.done;return this.speed&&!made&&this.ahead()<6&&this.speed*.94<r?Math.max(.85,this.speed*.94):r}
-  fill(){
-    const c=this.ctx;if(!this.run||!c||c.state!=='running')return;
-    if(this.next<c.currentTime+.02){ // nothing queued: starting, or ran dry
-      const l=this.lines[this.at];
-      if(!l&&this.lines.length&&this.on.more?.()===false)return this.on.finished?.();
-      if(!l?.done){if(!this.wait){this.wait=true;this.on.wait?.(true)}return}
-      this.next=c.currentTime+.08}
-    if(this.wait){this.wait=false;this.on.wait?.(false)}
-    while(this.next<c.currentTime+.55){
-      const l=this.lines[this.at];if(!l?.done)break;const r=this.now=this.rate(l);let x,m;
-      if(this.off<l.n){x=l.pcm.subarray(this.off,this.off+Math.round(RATE*.16*r));m={l,a:this.off};this.off+=x.length;m.b=this.off}
-      else{x=new Float32Array(Math.round(RATE*l.gap));m={l,a:l.n,b:l.n,over:true};this.at++;this.off=0}
-      const y=this.st.push(x,r);if(!y.length){if(m.over)this.marks.push({...m,t:this.next,d:0});continue}
-      const b=c.createBuffer(1,y.length,RATE);b.copyToChannel(y,0);const s=c.createBufferSource();s.buffer=b;s.connect(c.destination);s.start(this.next);this.src.add(s);s.onended=()=>this.src.delete(s);
-      this.marks.push({...m,t:this.next,d:b.duration});this.next+=b.duration}}
+  tune(l){const r=this.now=Math.round(this.rate(l)*50)/50,e=this.el;if(Math.abs(e.playbackRate-r)>.01){e.defaultPlaybackRate=r;e.playbackRate=r}}
+  /* everything that is ready, as one piece */
+  next(){
+    if(this.at>40){this.lines.splice(0,this.at-10);this.at=10}
+    const parts=[],in_=[];let n=0;
+    while(this.lines[this.at]?.done&&n<RATE*40){const l=this.lines[this.at++];if(l.n){in_.push({l,at:n,from:this.off});const x=l.pcm.subarray(this.off),g=new Float32Array(Math.round(RATE*l.gap));parts.push(x,g);n+=x.length+g.length}this.off=0}
+    if(!n){
+      if(this.at>=this.lines.length&&this.lines.length&&this.on.more?.()===false)return this.on.finished?.();
+      if(this.seg||!this.wait){const had=this.seg;this.lose();if(had||!/^blob/.test(this.el.src))this.put(quietURL());this.wait=true;this.on.wait?.(true)}return}
+    parts.push(new Float32Array(RATE*TAIL));const old=this.seg;this.seg={in:in_,end:n/RATE,url:wav(parts,RATE)};this.put(this.seg.url);if(old)URL.revokeObjectURL(old.url);this.tune(in_[0].l);
+    if(this.wait){this.wait=false;this.on.wait?.(false)}}
   tick(){
-    if(!this.run)return;this.raf=requestAnimationFrame(()=>this.tick());const c=this.ctx,t=c.currentTime-(c.outputLatency||0);
-    while(this.marks.length>1&&this.marks[1].t<=t)this.marks.shift();const m=this.marks[0];if(!m||m.t>t||!m.l.idx)return;
-    const s=m.a+(m.b-m.a)*(m.d?Math.min(1,(t-m.t)/m.d):1)+480;let j=m.l.j||0;if(this.start(m.l,j)>s)j=0;while(j+1<m.l.idx.length&&this.start(m.l,j+1)<=s)j++;this.on.pos?.(m.l,j);
-    if(this.at>40){const k=this.lines.indexOf(m.l);if(k>20){this.lines.splice(0,k-5);this.at-=k-5}}}
+    const e=this.el,g=this.seg;if(!this.run||!e)return;if(!g)return this.lines[this.at]?.done||this.at>=this.lines.length&&this.lines.length?this.next():undefined;
+    const t=e.currentTime;if(t>=g.end||t<this.last-1)return this.next();this.last=t;
+    const s=t*RATE;let m=g.in[0];for(const x of g.in)if(x.at<=s)m=x;this.tune(m.l);if(!m.l.idx)return;
+    const q=s-m.at+m.from+480;let j=m.l.j||0;if(this.start(m.l,j)>q)j=0;while(j+1<m.l.idx.length&&this.start(m.l,j+1)<=q)j++;this.on.pos?.(m.l,j)}
 }
 
 /* the device's own voice: rougher, but instant.
    iPhones need care here: speech asked for right after a cancel is dropped without any event, a synthesizer can be left
    paused, and Silent Mode mutes it unless the page is already playing media. */
-function hush(){ // half a second of silence, looped, as a WAV
-  const n=4000,b=new Uint8Array(44+n).fill(128),v=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
-  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
-  const a=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));a.loop=true;a.setAttribute('playsinline','');return a}
 /* Asked for 1.5x, an iPhone speaks at about 2.5x: [what to ask for, what you get]. Pace corrects what is left. */
 const EVEN=[[.1,.1],[10,10]],ODD=[[.1,.55],[.5,.77],[1,1],[1.08,1.24],[1.17,1.5],[1.25,1.71],[1.34,1.96],[1.5,2.49],[2,4]];
 const across=(C,x,f,t)=>{let i=1;while(i<C.length-1&&C[i][f]<x)i++;const a=C[i-1],b=C[i];return clamp(a[t]+(b[t]-a[t])*(x-a[f])/(b[f]-a[f]),a[t],b[t])};
@@ -111,7 +100,7 @@ export class Phone{
   static ok(){return'speechSynthesis'in window}
   /* must be called from a tap */
   unlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
-    if(navigator.maxTouchPoints>0){clearTimeout(this.off);this.bed??=hush();this.bed.play().catch(()=>{})}}
+    if(navigator.maxTouchPoints>0){clearTimeout(this.off);this.bed??=Object.assign(new Audio(quietURL()),{loop:true});this.bed.play().catch(()=>{})}}
   load(){return Promise.resolve()}
   cancel(){const s=speechSynthesis;if(s.speaking||s.pending){s.cancel();this.cut=performance.now()}}
   clear(){this.k++;clearTimeout(this.wd);clearTimeout(this.later);clearInterval(this.iv);this.q=[];this.cur=null;this.was=null;this.cancel()}
